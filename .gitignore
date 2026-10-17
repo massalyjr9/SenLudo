@@ -1,0 +1,9 @@
+node_modules/
+dist/
+www/
+.angular/
+.DS_Store
+# Clés de signature Android : ne jamais les mettre dans le dépôt
+*.jks
+*.keystore
+keystore.properties
