@@ -1,0 +1,127 @@
+import { Signal, computed, signal } from '@angular/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { Coup, Couleur, EtatPartie, Position, cheminCoup, joueurActif } from 'ludo-senegal-moteur';
+import { NOMS_COULEURS, messageEvenement } from './libelles';
+
+export type TypeJoueur = 'HUMAIN' | 'BOT' | 'DISTANT';
+
+export interface JoueurPartie {
+  couleur: Couleur;
+  nom: string;
+  type: TypeJoueur;
+  connecte: boolean;
+}
+
+const DUREE_LANCER = 650;
+const DUREE_PAS = 140;
+const DUREE_MESSAGE = 2200;
+
+const attendre = (ms: number) => new Promise<void>((fin) => setTimeout(fin, ms));
+
+/**
+ * Partie affichée à l'écran : état, animations du dé et des pions, messages.
+ * Les sous-classes décident d'où viennent les coups (téléphone ou serveur).
+ */
+export abstract class ControleurPartie {
+  readonly etat = signal<EtatPartie | null>(null);
+  readonly joueurs = signal<JoueurPartie[]>([]);
+
+  /** Positions provisoires des pions pendant une animation. */
+  readonly surcharges = signal<Record<string, Position>>({});
+  readonly deEnRoulement = signal(false);
+  readonly faceDe = signal(6);
+  readonly message = signal<string | null>(null);
+  readonly animationEnCours = signal(false);
+
+  /** Couleurs que cet appareil a le droit de jouer. */
+  abstract readonly couleursLocales: Signal<Couleur[]>;
+
+  readonly couleurActive = computed(() => {
+    const etat = this.etat();
+    return etat ? joueurActif(etat) : null;
+  });
+
+  readonly peutAgir = computed(() => {
+    const etat = this.etat();
+    const couleur = this.couleurActive();
+    return (
+      etat !== null &&
+      couleur !== null &&
+      etat.phase !== 'TERMINEE' &&
+      !this.animationEnCours() &&
+      this.couleursLocales().includes(couleur)
+    );
+  });
+
+  private file: Promise<void> = Promise.resolve();
+  private minuterieMessage: ReturnType<typeof setTimeout> | null = null;
+
+  abstract lancer(): void;
+  abstract jouer(coup: Coup): void;
+
+  nomDe(couleur: Couleur): string {
+    return this.joueurs().find((j) => j.couleur === couleur)?.nom ?? NOMS_COULEURS[couleur];
+  }
+
+  /** Les animations s'enchaînent dans l'ordre d'arrivée, sans se chevaucher. */
+  protected enFile(tache: () => Promise<void>): Promise<void> {
+    this.file = this.file.then(tache).catch((erreur) => console.error(erreur));
+    return this.file;
+  }
+
+  protected afficherLancer(valeur: number, suivant: EtatPartie): Promise<void> {
+    this.animationEnCours.set(true);
+    return this.enFile(async () => {
+      this.animationEnCours.set(true);
+      this.deEnRoulement.set(true);
+      vibrer();
+      const debut = Date.now();
+      while (Date.now() - debut < DUREE_LANCER) {
+        this.faceDe.set(1 + Math.floor(Math.random() * 6));
+        await attendre(70);
+      }
+      this.faceDe.set(valeur);
+      this.deEnRoulement.set(false);
+      await attendre(valeur === 6 || suivant.phase === 'LANCER' ? 250 : 120);
+      this.valider(suivant);
+    });
+  }
+
+  protected afficherCoup(avant: EtatPartie, coup: Coup, suivant: EtatPartie): Promise<void> {
+    this.animationEnCours.set(true);
+    return this.enFile(async () => {
+      this.animationEnCours.set(true);
+      for (const position of cheminCoup(avant, coup)) {
+        this.surcharges.set({ [coup.pionId]: position });
+        await attendre(DUREE_PAS);
+      }
+      if (coup.captures.length > 0) vibrer(ImpactStyle.Heavy);
+      this.surcharges.set({});
+      this.valider(suivant);
+    });
+  }
+
+  protected afficherEtat(suivant: EtatPartie): Promise<void> {
+    return this.enFile(async () => this.valider(suivant));
+  }
+
+  private valider(suivant: EtatPartie) {
+    this.etat.set(suivant);
+    this.animationEnCours.set(false);
+    if (suivant.evenement) this.afficherMessage(messageEvenement(suivant.evenement, this.nomDe(suivant.evenement.couleur)));
+    this.apresChangement(suivant);
+  }
+
+  /** Appelé après chaque nouvel état affiché (sauvegarde, bots...). */
+  protected apresChangement(_etat: EtatPartie): void {}
+
+  afficherMessage(texte: string) {
+    this.message.set(texte);
+    if (this.minuterieMessage) clearTimeout(this.minuterieMessage);
+    this.minuterieMessage = setTimeout(() => this.message.set(null), DUREE_MESSAGE);
+  }
+}
+
+function vibrer(style: ImpactStyle = ImpactStyle.Light) {
+  Haptics.impact({ style }).catch(() => undefined);
+}

@@ -1,0 +1,100 @@
+<svg class="plateau" viewBox="-0.35 -0.35 15.7 15.7" role="img" aria-label="Plateau de jeu">
+  <defs>
+    @for (couleur of couleurs; track couleur) {
+      <radialGradient [attr.id]="'pion-' + couleur" cx="0.35" cy="0.3" r="0.75">
+        <stop offset="0" [attr.style]="'stop-color: var(--ludo-' + couleur.toLowerCase() + '-clair)'" />
+        <stop offset="0.55" [attr.style]="'stop-color: var(--ludo-' + couleur.toLowerCase() + ')'" />
+        <stop offset="1" [attr.style]="'stop-color: var(--ludo-' + couleur.toLowerCase() + '-fonce)'" />
+      </radialGradient>
+    }
+  </defs>
+
+  <rect class="cadre" x="-0.3" y="-0.3" width="15.6" height="15.6" rx="0.6" />
+
+  <g [attr.transform]="'rotate(' + rotation() + ' 7.5 7.5)'">
+    <rect class="fond" x="0" y="0" width="15" height="15" rx="0.3" />
+
+    <!-- Bases -->
+    @for (base of bases; track base.couleur) {
+      <g>
+        <rect [attr.class]="'base c-' + base.couleur" [attr.x]="base.coin.x" [attr.y]="base.coin.y" width="6" height="6" rx="0.35" />
+        <rect class="base-interieur" [attr.x]="base.coin.x + 0.7" [attr.y]="base.coin.y + 0.7" width="4.6" height="4.6" rx="0.7" />
+        @for (e of base.emplacements; track $index) {
+          <circle [attr.class]="'emplacement c-' + base.couleur" [attr.cx]="e.x" [attr.cy]="e.y" r="0.58" />
+        }
+      </g>
+    }
+
+    <!-- Piste -->
+    @for (c of casesPiste; track $index) {
+      <rect
+        [attr.class]="c.depart ? 'case depart c-' + c.depart : 'case'"
+        [attr.x]="c.point.x - 0.5"
+        [attr.y]="c.point.y - 0.5"
+        width="1"
+        height="1"
+      />
+      @if (c.depart) {
+        <path
+          class="fleche"
+          d="M -0.2 -0.22 L 0.24 0 L -0.2 0.22 z"
+          [attr.transform]="'translate(' + c.point.x + ' ' + c.point.y + ') rotate(' + c.angle + ')'"
+        />
+      }
+    }
+
+    <!-- Maisons -->
+    @for (c of couloirs; track $index) {
+      <rect [attr.class]="'case maison c-' + c.couleur" [attr.x]="c.point.x - 0.5" [attr.y]="c.point.y - 0.5" width="1" height="1" />
+    }
+
+    <!-- Centre -->
+    @for (t of triangles; track t.couleur) {
+      <polygon [attr.class]="'triangle c-' + t.couleur" [attr.points]="t.points" />
+    }
+
+    <!-- Blocages -->
+    @for (b of blocages(); track b.pion.id) {
+      <circle [attr.class]="'blocage c-' + b.pion.couleur" [attr.cx]="b.point.x" [attr.cy]="b.point.y" r="0.47" />
+    }
+
+    <!-- Destinations possibles du pion choisi -->
+    @for (d of destinations(); track d.cle) {
+      <g class="destination" (click)="toucherDestination(d)">
+        <circle class="destination-halo" [attr.cx]="d.point.x" [attr.cy]="d.point.y" r="0.44" />
+        <circle class="destination-point" [attr.cx]="d.point.x" [attr.cy]="d.point.y" r="0.14" />
+        <circle class="destination-zone" [attr.cx]="d.point.x" [attr.cy]="d.point.y" r="0.62" />
+      </g>
+    }
+
+    <!-- Pions -->
+    @for (p of places(); track p.pion.id) {
+      <g
+        class="pion"
+        [class.jouable]="estJouable(p.pion.id)"
+        [class.selectionne]="pionSelectionne() === p.pion.id"
+        [class.prisonnier]="p.pion.position.type === 'PRISONNIER'"
+        [style.transform]="transformation(p.point)"
+        (click)="toucherPion(p.pion.id)"
+      >
+        <circle class="pion-zone" [attr.r]="estJouable(p.pion.id) ? 0.62 : p.rayon" />
+        <g class="pion-corps-groupe" [attr.transform]="'rotate(' + -rotation() + ')'">
+          <ellipse class="pion-ombre" [attr.rx]="p.rayon * 0.9" [attr.ry]="p.rayon * 0.4" [attr.cy]="p.rayon * 0.75" />
+          <circle class="pion-anneau" [attr.r]="p.rayon + 0.11" />
+          <circle class="pion-corps" [attr.r]="p.rayon" [attr.fill]="'url(#pion-' + p.pion.couleur + ')'" />
+          <circle class="pion-coeur" [attr.r]="p.rayon * 0.42" />
+        </g>
+      </g>
+    }
+  </g>
+</svg>
+
+@if (choix().length > 1) {
+  <div class="choix" role="group" aria-label="Choisir un coup">
+    <p class="choix-titre">Que veux-tu faire ?</p>
+    @for (c of choix(); track $index) {
+      <button type="button" class="bouton-jeu large choix-bouton" (click)="choisir(c.coup)">{{ c.libelle }}</button>
+    }
+    <button type="button" class="choix-annuler" (click)="pionSelectionne.set(null)">Annuler</button>
+  </div>
+}

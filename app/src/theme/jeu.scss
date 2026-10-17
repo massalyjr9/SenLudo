@@ -1,0 +1,127 @@
+// Styles partagés par tous les écrans du jeu.
+
+// Couleur d'un joueur dans des variables locales, utilisables par n'importe quel élément.
+.c-ROUGE { --couleur: var(--ludo-rouge); --couleur-clair: var(--ludo-rouge-clair); --couleur-fonce: var(--ludo-rouge-fonce); }
+.c-VERT { --couleur: var(--ludo-vert); --couleur-clair: var(--ludo-vert-clair); --couleur-fonce: var(--ludo-vert-fonce); }
+.c-JAUNE { --couleur: var(--ludo-jaune); --couleur-clair: var(--ludo-jaune-clair); --couleur-fonce: var(--ludo-jaune-fonce); }
+.c-BLEU { --couleur: var(--ludo-bleu); --couleur-clair: var(--ludo-bleu-clair); --couleur-fonce: var(--ludo-bleu-fonce); }
+
+// Fond de tous les écrans : dégradé nuit et motif de losanges discret.
+ion-content.fond-jeu {
+  --background: transparent;
+  background:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 2.5%) 0 2px, transparent 2px 28px),
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 2.5%) 0 2px, transparent 2px 28px),
+    radial-gradient(120% 80% at 50% 0%, var(--ludo-fond-haut), var(--ludo-fond-bas));
+  color: var(--ludo-texte);
+}
+
+.titre-jeu {
+  font-family: var(--ludo-police);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.carte-jeu {
+  border: 1px solid var(--ludo-carte-bord);
+  border-radius: 24px;
+  background: var(--ludo-carte);
+}
+
+// Gros bouton de jeu avec un relief qui s'enfonce au toucher.
+.bouton-jeu {
+  --fond: var(--ludo-vert);
+  --relief: var(--ludo-vert-fonce);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 10px 22px;
+  border: none;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 18%), transparent 55%), var(--fond);
+  box-shadow: 0 6px 0 var(--relief), 0 12px 22px rgb(0 0 0 / 30%);
+  color: #fff;
+  font-family: var(--ludo-police);
+  font-size: 20px;
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 18%);
+  cursor: pointer;
+  transition: transform 90ms, box-shadow 90ms, opacity 150ms;
+  -webkit-tap-highlight-color: transparent;
+
+  ion-icon { font-size: 24px; }
+
+  &:active:not(:disabled) {
+    transform: translateY(5px);
+    box-shadow: 0 1px 0 var(--relief), 0 4px 10px rgb(0 0 0 / 30%);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  &.or { --fond: var(--ludo-or); --relief: var(--ludo-or-fonce); color: #3b2a1e; text-shadow: none; }
+  &.bleu { --fond: var(--ludo-bleu); --relief: var(--ludo-bleu-fonce); }
+  &.rouge { --fond: var(--ludo-rouge); --relief: var(--ludo-rouge-fonce); }
+  &.discret {
+    --fond: rgb(255 255 255 / 10%);
+    --relief: rgb(0 0 0 / 35%);
+    background: var(--fond);
+    font-size: 17px;
+    min-height: 50px;
+  }
+  &.large { width: 100%; }
+}
+
+// Bouton rond (retour, règles...)
+.bouton-rond {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ludo-carte-bord);
+  border-radius: 50%;
+  background: var(--ludo-carte);
+  color: var(--ludo-texte);
+  font-size: 22px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:active { transform: scale(0.94); }
+}
+
+// Pastilles de choix (nombre de joueurs...)
+.pastilles-choix {
+  display: flex;
+  gap: 8px;
+
+  button {
+    flex: 1;
+    min-height: 48px;
+    border: 2px solid var(--ludo-carte-bord);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--ludo-texte);
+    font-family: var(--ludo-police);
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &.choisi {
+      border-color: var(--ludo-or);
+      background: rgb(255 201 60 / 14%);
+      color: var(--ludo-or);
+    }
+  }
+}
+
+.texte-doux { color: var(--ludo-texte-doux); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bouton-jeu { transition: none; }
+}

@@ -1,0 +1,166 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { cloudOfflineOutline, hardwareChip, person } from 'ionicons/icons';
+import { JoueurPartie } from './controleur-partie';
+import { DeComponent } from './de.component';
+
+/** Carte d'un joueur, placée à côté de sa base. Le joueur dont c'est le tour a le dé. */
+@Component({
+  selector: 'app-carte-joueur',
+  template: `
+    <div
+      [class]="'carte c-' + joueur().couleur"
+      [class.actif]="actif()"
+      [class.droite]="aDroite()"
+      [class.deconnecte]="!joueur().connecte"
+    >
+      <div class="avatar">
+        <ion-icon [name]="icone()" />
+      </div>
+      <div class="infos">
+        <span class="nom">{{ joueur().nom }}</span>
+        @if (actif() && des().length > 0) {
+          <span class="des">
+            @for (v of des(); track $index) {
+              <app-de [valeur]="v" [petit]="true" />
+            }
+          </span>
+        } @else {
+          <span class="progression" [attr.aria-label]="arrives() + ' pions arrivés sur 4'">
+            @for (i of [0, 1, 2, 3]; track i) {
+              <span class="point" [class.plein]="i < arrives()"></span>
+            }
+          </span>
+        }
+      </div>
+      @if (actif()) {
+        <button
+          type="button"
+          class="lanceur"
+          [class.pret]="peutLancer()"
+          [disabled]="!peutLancer()"
+          aria-label="Lancer le dé"
+          (click)="lancer.emit()"
+        >
+          <app-de [valeur]="faceDe()" [roule]="roule()" [taille]="46" />
+        </button>
+      }
+    </div>
+  `,
+  styles: `
+    :host { display: block; min-width: 0; }
+
+    .carte {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 64px;
+      padding: 6px;
+      border: 2px solid transparent;
+      border-radius: 20px;
+      background: var(--ludo-carte);
+      opacity: 0.7;
+      transition: opacity 200ms, border-color 200ms, box-shadow 200ms, transform 200ms;
+
+      &.droite { flex-direction: row-reverse; text-align: right; }
+      &.actif {
+        border-color: var(--couleur);
+        background: color-mix(in srgb, var(--couleur) 22%, transparent);
+        box-shadow: 0 0 22px color-mix(in srgb, var(--couleur) 55%, transparent);
+        opacity: 1;
+
+      }
+      &.deconnecte .avatar { filter: grayscale(1); }
+    }
+
+    .avatar {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, var(--couleur-clair), var(--couleur) 60%, var(--couleur-fonce));
+      color: #fff;
+      font-size: 19px;
+      box-shadow: 0 3px 8px rgb(0 0 0 / 35%);
+    }
+
+    .infos {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .droite .infos { align-items: flex-end; }
+
+    .nom {
+      overflow: hidden;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .progression, .des { display: flex; flex-wrap: wrap; gap: 4px; }
+    .des { gap: 2px; }
+
+    .point {
+      width: 9px;
+      height: 9px;
+      border: 2px solid var(--couleur);
+      border-radius: 50%;
+      &.plein { background: var(--couleur); }
+    }
+
+    .lanceur {
+      flex: none;
+      padding: 0;
+      border: none;
+      border-radius: 16px;
+      background: transparent;
+      -webkit-tap-highlight-color: transparent;
+
+      &.pret { animation: appel 1s ease-in-out infinite; }
+      &:disabled { cursor: default; }
+    }
+
+    @keyframes appel {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 var(--ludo-or)); }
+      50% { transform: scale(1.08); filter: drop-shadow(0 0 8px var(--ludo-or)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .carte, .lanceur.pret { transition: none; animation: none; }
+    }
+  `,
+  imports: [IonIcon, DeComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CarteJoueurComponent {
+  readonly joueur = input.required<JoueurPartie>();
+  readonly actif = input(false);
+  readonly aDroite = input(false);
+  readonly arrives = input(0);
+  readonly des = input<number[]>([]);
+  readonly faceDe = input(6);
+  readonly roule = input(false);
+  readonly peutLancer = input(false);
+  readonly lancer = output<void>();
+
+  readonly icone = computed(() => {
+    const joueur = this.joueur();
+    if (!joueur.connecte) return 'cloud-offline-outline';
+    return joueur.type === 'BOT' ? 'hardware-chip' : 'person';
+  });
+
+  constructor() {
+    addIcons({ cloudOfflineOutline, hardwareChip, person });
+  }
+}

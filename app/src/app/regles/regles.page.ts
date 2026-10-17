@@ -1,0 +1,120 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { IonContent, IonIcon, NavController } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { arrowBack, dice, enter, flag, lockClosed, shieldHalf } from 'ionicons/icons';
+
+interface Section {
+  icone: string;
+  titre: string;
+  points: string[];
+}
+
+@Component({
+  selector: 'app-regles',
+  template: `
+    <ion-content class="fond-jeu">
+      <main class="regles">
+        <header>
+          <button type="button" class="bouton-rond" aria-label="Retour" (click)="retour()">
+            <ion-icon name="arrow-back" />
+          </button>
+          <h1 class="titre-jeu">Règles du jeu</h1>
+        </header>
+
+        @for (s of sections; track s.titre) {
+          <section class="carte-jeu">
+            <h2><ion-icon [name]="s.icone" /> {{ s.titre }}</h2>
+            <ul>
+              @for (p of s.points; track $index) {
+                <li>{{ p }}</li>
+              }
+            </ul>
+          </section>
+        }
+      </main>
+    </ion-content>
+  `,
+  styles: `
+    .regles {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: calc(var(--ion-safe-area-top, 0px) + 16px) 16px calc(var(--ion-safe-area-bottom, 0px) + 24px);
+    }
+    header { display: flex; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: 30px; }
+    section { padding: 14px 16px; }
+    h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 6px;
+      color: var(--ludo-or);
+      font-size: 20px;
+      font-weight: 800;
+    }
+    ul { margin: 0; padding-left: 20px; }
+    li { margin: 4px 0; font-size: 16px; line-height: 1.35; }
+  `,
+  imports: [IonContent, IonIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ReglesPage {
+  private readonly navigation = inject(NavController);
+
+  readonly sections: Section[] = [
+    {
+      icone: 'dice',
+      titre: 'Le dé',
+      points: [
+        'Chaque 6 fait relancer. La série s’arrête au premier dé qui n’est pas un 6.',
+        'Six 6 d’affilée : tout est perdu et la main passe.',
+        'Tu répartis ensuite les valeurs entre tes pions, dans l’ordre que tu veux.',
+        'Si un coup est possible, tu dois le jouer.',
+      ],
+    },
+    {
+      icone: 'lock-closed',
+      titre: 'Capture et prison',
+      points: [
+        'Il faut un 6 pour sortir un pion de sa base.',
+        'Tomber pile sur un pion adverse le capture, sur n’importe quelle case.',
+        'Le pion capturé est prisonnier dans la base de celui qui l’a pris.',
+        'Avec un 6, tu le libères dans ta base. Il faudra encore un 6 pour le sortir.',
+      ],
+    },
+    {
+      icone: 'shield-half',
+      titre: 'Blocage',
+      points: [
+        'Deux pions ou plus de ta couleur sur une case forment un blocage.',
+        'Un adversaire ne peut ni s’y arrêter ni le dépasser.',
+        'Juste derrière, on l’écrase avec autant de 6 que de pions : tous deviennent prisonniers.',
+      ],
+    },
+    {
+      icone: 'enter',
+      titre: 'La maison (Omé)',
+      points: [
+        'Devant ta maison, tu choisis : rentrer ou refaire un tour.',
+        'Il faut le nombre exact pour arriver au centre.',
+        'Tu peux entrer chez un adversaire pour capturer un pion. Ton pion devient intrus : il recule d’une case à chaque 6 jusqu’à ressortir.',
+      ],
+    },
+    {
+      icone: 'flag',
+      titre: 'Victoire',
+      points: ['Le premier joueur qui amène ses 4 pions au centre gagne.'],
+    },
+  ];
+
+  constructor() {
+    addIcons({ arrowBack, dice, enter, flag, lockClosed, shieldHalf });
+  }
+
+  retour() {
+    this.navigation.navigateBack('/accueil');
+  }
+}

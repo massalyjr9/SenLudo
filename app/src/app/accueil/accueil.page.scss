@@ -1,0 +1,114 @@
+.accueil {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: calc(var(--ion-safe-area-top, 0px) + 28px) 16px calc(var(--ion-safe-area-bottom, 0px) + 28px);
+}
+
+.entete {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+
+  h1 {
+    margin: 10px 0 0;
+    font-size: 44px;
+
+    span { color: var(--ludo-or); }
+  }
+
+  p { margin: 0; font-size: 17px; }
+}
+
+.nouvelle-partie {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 8px;
+  border: 2px solid var(--ludo-carte-bord);
+  border-radius: 18px;
+  background: rgb(0 0 0 / 15%);
+  color: var(--ludo-texte-doux);
+  font-family: var(--ludo-police);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 150ms, color 150ms, background 150ms;
+
+  ion-icon { font-size: 32px; }
+
+  &.choisi {
+    border-color: var(--ludo-or);
+    background: rgb(255 201 60 / 12%);
+    color: var(--ludo-texte);
+
+    ion-icon { color: var(--ludo-or); }
+  }
+}
+
+.etiquette {
+  margin: 4px 0 -4px;
+  color: var(--ludo-texte-doux);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.couleurs {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6px;
+}
+
+.jeton {
+  padding: 0;
+  appearance: none;
+  width: 54px;
+  height: 54px;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--couleur-clair), var(--couleur) 55%, var(--couleur-fonce)) border-box;
+  box-shadow: 0 4px 0 var(--couleur-fonce), 0 8px 14px rgb(0 0 0 / 30%);
+  cursor: pointer;
+  transition: transform 150ms;
+  -webkit-tap-highlight-color: transparent;
+
+  &.choisi {
+    border-color: #fff;
+    transform: scale(1.12);
+  }
+}
+
+.aide { margin: 0; text-align: center; }
+
+.jouer {
+  margin-top: 6px;
+  font-size: 24px;
+  min-height: 62px;
+}
+
+.autres {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

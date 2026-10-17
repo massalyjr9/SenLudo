@@ -1,0 +1,81 @@
+<ion-content class="fond-jeu">
+  <main class="accueil">
+    <header class="entete">
+      <app-logo />
+      <h1 class="titre-jeu">Sen<span>Ludo</span></h1>
+      <p class="texte-doux">Les vraies règles de chez nous</p>
+    </header>
+
+    @if (reprisePossible()) {
+      <button type="button" class="bouton-jeu or large" (click)="reprendre()">
+        <ion-icon name="refresh" /> Continuer la partie
+      </button>
+    }
+
+    <section class="carte-jeu nouvelle-partie">
+      <div class="modes" role="radiogroup" aria-label="Mode de jeu">
+        <button
+          type="button"
+          role="radio"
+          class="mode"
+          [class.choisi]="contreOrdinateur()"
+          [attr.aria-checked]="contreOrdinateur()"
+          (click)="choisirMode('ORDINATEUR')"
+        >
+          <ion-icon name="hardware-chip-outline" />
+          <span>Contre l'ordi</span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          class="mode"
+          [class.choisi]="!contreOrdinateur()"
+          [attr.aria-checked]="!contreOrdinateur()"
+          (click)="choisirMode('AMIS')"
+        >
+          <ion-icon name="people" />
+          <span>Entre amis</span>
+        </button>
+      </div>
+
+      <p class="etiquette">Nombre de joueurs</p>
+      <div class="pastilles-choix">
+        @for (n of nombres; track n) {
+          <button type="button" [class.choisi]="configuration().nombre === n" (click)="choisirNombre(n)">{{ n }}</button>
+        }
+      </div>
+
+      @if (contreOrdinateur()) {
+        <p class="etiquette">Ta couleur</p>
+        <div class="couleurs" role="radiogroup" aria-label="Ta couleur">
+          @for (c of couleurs; track c) {
+            <button
+              type="button"
+              role="radio"
+              [class]="'jeton c-' + c"
+              [class.choisi]="configuration().couleur === c"
+              [attr.aria-checked]="configuration().couleur === c"
+              [attr.aria-label]="noms[c]"
+              (click)="choisirCouleur(c)"
+            ></button>
+          }
+        </div>
+      } @else {
+        <p class="aide texte-doux">Passez-vous le téléphone à chaque tour.</p>
+      }
+
+      <button type="button" class="bouton-jeu large jouer" (click)="jouer()">
+        <ion-icon name="play" /> Jouer
+      </button>
+    </section>
+
+    <div class="autres">
+      <button type="button" class="bouton-jeu bleu large" (click)="ouvrir('/en-ligne')">
+        <ion-icon name="globe-outline" /> Jouer en ligne
+      </button>
+      <button type="button" class="bouton-jeu discret large" (click)="ouvrir('/regles')">
+        <ion-icon name="book-outline" /> Règles du jeu
+      </button>
+    </div>
+  </main>
+</ion-content>

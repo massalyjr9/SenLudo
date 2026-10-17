@@ -1,0 +1,139 @@
+import { Injectable, computed } from '@angular/core';
+import {
+  COULEURS,
+  Coup,
+  Couleur,
+  EtatPartie,
+  choisirCoupBot,
+  creerPartie,
+  jouer,
+  joueurActif,
+  lancerDe,
+} from 'ludo-senegal-moteur';
+import { ControleurPartie, JoueurPartie } from './controleur-partie';
+import { NOMS_COULEURS } from './libelles';
+
+const CLE_SAUVEGARDE = 'ludo-senegal.partie-locale';
+const DELAI_BOT = 650;
+
+export type Place = 'ABSENT' | 'HUMAIN' | 'BOT';
+
+interface Sauvegarde {
+  etat: EtatPartie;
+  joueurs: JoueurPartie[];
+}
+
+/** Partie jouée sur un seul téléphone, avec des joueurs humains et des bots. */
+@Injectable({ providedIn: 'root' })
+export class PartieLocaleService extends ControleurPartie {
+  readonly couleursLocales = computed(() =>
+    this.joueurs()
+      .filter((j) => j.type === 'HUMAIN')
+      .map((j) => j.couleur),
+  );
+
+  private minuterieBot: ReturnType<typeof setTimeout> | null = null;
+  private active = false;
+
+  /** Recommence une partie avec les mêmes joueurs. */
+  rejouer() {
+    const places = { ROUGE: 'ABSENT', VERT: 'ABSENT', JAUNE: 'ABSENT', BLEU: 'ABSENT' } as Record<Couleur, Place>;
+    for (const joueur of this.joueurs()) places[joueur.couleur] = joueur.type === 'BOT' ? 'BOT' : 'HUMAIN';
+    this.demarrer(places);
+  }
+
+  demarrer(places: Record<Couleur, Place>) {
+    const couleurs = COULEURS.filter((c) => places[c] !== 'ABSENT');
+    const joueurs = couleurs.map((couleur): JoueurPartie => {
+      const bot = places[couleur] === 'BOT';
+      return {
+        couleur,
+        nom: bot ? `Ordi ${NOMS_COULEURS[couleur].toLowerCase()}` : NOMS_COULEURS[couleur],
+        type: bot ? 'BOT' : 'HUMAIN',
+        connecte: true,
+      };
+    });
+    this.joueurs.set(joueurs);
+    this.active = true;
+    this.afficherEtat(creerPartie(couleurs));
+  }
+
+  sauvegardeDisponible(): boolean {
+    const sauvegarde = lireSauvegarde();
+    return sauvegarde !== null && sauvegarde.etat.phase !== 'TERMINEE';
+  }
+
+  reprendre(): boolean {
+    const sauvegarde = lireSauvegarde();
+    if (!sauvegarde) return false;
+    this.joueurs.set(sauvegarde.joueurs);
+    this.active = true;
+    this.afficherEtat(sauvegarde.etat);
+    return true;
+  }
+
+  /** Coupe les bots quand on quitte l'écran de la partie. */
+  suspendre() {
+    this.active = false;
+    if (this.minuterieBot) clearTimeout(this.minuterieBot);
+    this.minuterieBot = null;
+  }
+
+  lancer() {
+    if (this.peutAgir() && this.etat()?.phase === 'LANCER') this.lancerPour();
+  }
+
+  jouer(coup: Coup) {
+    if (this.peutAgir() && this.etat()?.phase === 'JOUER') this.jouerPour(coup);
+  }
+
+  private lancerPour() {
+    const etat = this.etat()!;
+    const valeur = 1 + Math.floor(Math.random() * 6);
+    this.afficherLancer(valeur, lancerDe(etat, valeur));
+  }
+
+  private jouerPour(coup: Coup) {
+    const etat = this.etat()!;
+    this.afficherCoup(etat, coup, jouer(etat, coup));
+  }
+
+  protected override apresChangement(etat: EtatPartie) {
+    ecrireSauvegarde({ etat, joueurs: this.joueurs() });
+    this.planifierBot(etat);
+  }
+
+  private planifierBot(etat: EtatPartie) {
+    if (!this.active || etat.phase === 'TERMINEE') return;
+    const couleur = joueurActif(etat);
+    if (this.joueurs().find((j) => j.couleur === couleur)?.type !== 'BOT') return;
+    if (this.minuterieBot) clearTimeout(this.minuterieBot);
+    this.minuterieBot = setTimeout(() => {
+      this.minuterieBot = null;
+      if (!this.active || this.etat() !== etat) return;
+      if (etat.phase === 'LANCER') {
+        this.lancerPour();
+      } else {
+        const coup = choisirCoupBot(etat);
+        if (coup) this.jouerPour(coup);
+      }
+    }, DELAI_BOT);
+  }
+}
+
+function lireSauvegarde(): Sauvegarde | null {
+  try {
+    const texte = localStorage.getItem(CLE_SAUVEGARDE);
+    return texte ? (JSON.parse(texte) as Sauvegarde) : null;
+  } catch {
+    return null;
+  }
+}
+
+function ecrireSauvegarde(sauvegarde: Sauvegarde) {
+  try {
+    localStorage.setItem(CLE_SAUVEGARDE, JSON.stringify(sauvegarde));
+  } catch {
+    // Stockage indisponible : la partie continue sans sauvegarde.
+  }
+}

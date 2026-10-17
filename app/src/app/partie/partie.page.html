@@ -1,0 +1,82 @@
+<ion-content class="fond-jeu" [scrollY]="false">
+  @if (partie().etat(); as etat) {
+    <div class="ecran">
+      <header class="barre">
+        <button type="button" class="bouton-rond" aria-label="Quitter la partie" (click)="quitter()">
+          <ion-icon name="arrow-back" />
+        </button>
+        <p class="consigne" aria-live="polite">{{ consigne() }}</p>
+        <button type="button" class="bouton-rond" aria-label="Règles du jeu" (click)="ouvrirRegles()">
+          <ion-icon name="book-outline" />
+        </button>
+      </header>
+
+      <ng-template #carte let-j let-droite="droite">
+        @if (j) {
+          <app-carte-joueur
+            [joueur]="j"
+            [actif]="partie().couleurActive() === j.couleur && etat.phase !== 'TERMINEE'"
+            [aDroite]="droite"
+            [arrives]="arrives()[j.couleur] ?? 0"
+            [des]="etat.des"
+            [faceDe]="partie().faceDe()"
+            [roule]="partie().deEnRoulement()"
+            [peutLancer]="peutLancer()"
+            (lancer)="lancer()"
+          />
+        } @else {
+          <div></div>
+        }
+      </ng-template>
+
+      <div class="zone-jeu">
+        <div class="rangee">
+          <ng-container *ngTemplateOutlet="carte; context: { $implicit: rangeeHaut()[0], droite: false }" />
+          <ng-container *ngTemplateOutlet="carte; context: { $implicit: rangeeHaut()[1], droite: true }" />
+        </div>
+
+        <app-plateau
+          [etat]="etat"
+          [surcharges]="partie().surcharges()"
+          [coups]="coups()"
+          [rotation]="rotation()"
+          (coupChoisi)="jouer($event)"
+        />
+
+        <div class="rangee">
+          <ng-container *ngTemplateOutlet="carte; context: { $implicit: rangeeBas()[0], droite: false }" />
+          <ng-container *ngTemplateOutlet="carte; context: { $implicit: rangeeBas()[1], droite: true }" />
+        </div>
+      </div>
+    </div>
+
+    @if (partie().message(); as message) {
+      <div class="message" role="status">{{ message }}</div>
+    }
+
+    @if (etat.phase === 'TERMINEE' && etat.gagnant) {
+      <div class="fin">
+        @for (c of confettis; track $index) {
+          <span
+            [class]="'confetti c-' + c.couleur"
+            [style.left.%]="c.gauche"
+            [style.animation-delay.s]="c.delai"
+            [style.animation-duration.s]="c.duree"
+          ></span>
+        }
+        <div class="fin-carte">
+          <div [class]="'trophee c-' + etat.gagnant">
+            <ion-icon name="trophy" />
+          </div>
+          <h2 class="titre-jeu">{{ partie().nomDe(etat.gagnant) }} a gagné !</h2>
+          <button type="button" class="bouton-jeu large" (click)="rejouer()">
+            <ion-icon name="refresh" /> Rejouer
+          </button>
+          <button type="button" class="bouton-jeu discret large" (click)="allerAccueil()">
+            <ion-icon name="home" /> Accueil
+          </button>
+        </div>
+      </div>
+    }
+  }
+</ion-content>

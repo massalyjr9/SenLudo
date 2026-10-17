@@ -1,0 +1,114 @@
+<ion-content class="fond-jeu">
+  <main class="en-ligne">
+    <header class="barre">
+      <button type="button" class="bouton-rond" aria-label="Retour" (click)="retour()">
+        <ion-icon name="arrow-back" />
+      </button>
+      <h1 class="titre-jeu">Jouer en ligne</h1>
+    </header>
+
+    @if (salon(); as s) {
+      <section class="carte-jeu bloc">
+        <p class="etiquette">Code du salon</p>
+        <button type="button" class="code titre-jeu" (click)="copierCode(s.code)" aria-label="Copier le code">
+          {{ s.code }}
+          <ion-icon name="copy-outline" />
+        </button>
+        <p class="aide texte-doux">{{ codeCopie() ? 'Code copié !' : 'Envoie ce code à tes amis.' }}</p>
+
+        <ul class="places">
+          @for (p of places(); track p.couleur) {
+            <li [class]="'c-' + p.couleur" [class.vide]="!p.joueur">
+              <span class="jeton"></span>
+              @if (p.joueur) {
+                <span class="nom">{{ p.joueur.nom }}</span>
+                @if (p.joueur.couleur === partie.maCouleur()) {
+                  <span class="badge">toi</span>
+                }
+                @if (p.joueur.couleur === s.hote) {
+                  <ion-icon name="star" class="hote" aria-label="hôte" />
+                }
+              } @else {
+                <span class="nom texte-doux">En attente…</span>
+              }
+            </li>
+          }
+        </ul>
+
+        @if (partie.suisHote()) {
+          <ion-toggle [checked]="completerAvecBots()" (ionChange)="completerAvecBots.set($event.detail.checked)">
+            Places vides jouées par l'ordi
+          </ion-toggle>
+          <button type="button" class="bouton-jeu large" [disabled]="!peutDemarrer() || enCours()" (click)="demarrer()">
+            <ion-icon name="play" /> Démarrer
+          </button>
+        } @else {
+          <p class="aide texte-doux"><ion-spinner name="dots" /> L'hôte va lancer la partie</p>
+        }
+        <button type="button" class="bouton-jeu discret large" (click)="quitter()">Quitter le salon</button>
+      </section>
+    } @else {
+      @if (session(); as sess) {
+        <button type="button" class="bouton-jeu or large" [disabled]="enCours()" (click)="reprendre()">
+          <ion-icon name="refresh" /> Reprendre la partie {{ sess.code }}
+        </button>
+      }
+
+      <section class="carte-jeu bloc">
+        <ion-input
+          class="champ"
+          label="Ton nom"
+          labelPlacement="stacked"
+          fill="outline"
+          [maxlength]="16"
+          [value]="nom()"
+          (ionInput)="nom.set($event.detail.value ?? '')"
+        />
+      </section>
+
+      <section class="carte-jeu bloc">
+        <h2>Créer un salon</h2>
+        <div class="pastilles-choix">
+          @for (n of [2, 3, 4]; track n) {
+            <button type="button" [class.choisi]="nombreJoueurs() === n" (click)="nombreJoueurs.set(n)">{{ n }} joueurs</button>
+          }
+        </div>
+        <button type="button" class="bouton-jeu large" [disabled]="!nomValide() || enCours()" (click)="creer()">
+          <ion-icon name="add" /> Créer
+        </button>
+      </section>
+
+      <section class="carte-jeu bloc">
+        <h2>Rejoindre un ami</h2>
+        <ion-input
+          class="champ code-saisie"
+          label="Code du salon"
+          labelPlacement="stacked"
+          fill="outline"
+          [maxlength]="5"
+          autocapitalize="characters"
+          [value]="code()"
+          (ionInput)="code.set(($event.detail.value ?? '').toUpperCase())"
+        />
+        <button
+          type="button"
+          class="bouton-jeu bleu large"
+          [disabled]="!nomValide() || code().trim().length < 4 || enCours()"
+          (click)="rejoindre()"
+        >
+          <ion-icon name="enter-outline" /> Rejoindre
+        </button>
+      </section>
+    }
+
+    @if (partie.reveilEnCours()) {
+      <p class="aide texte-doux" role="status">
+        <ion-spinner name="dots" /> Connexion au serveur… (jusqu'à une minute s'il dormait)
+      </p>
+    }
+
+    @if (erreur(); as e) {
+      <p class="erreur" role="alert">{{ e }}</p>
+    }
+  </main>
+</ion-content>

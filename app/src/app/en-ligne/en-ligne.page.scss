@@ -1,0 +1,120 @@
+.en-ligne {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: calc(var(--ion-safe-area-top, 0px) + 16px) 16px calc(var(--ion-safe-area-bottom, 0px) + 28px);
+}
+
+.barre {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  h1 { margin: 0; font-size: 30px; }
+}
+
+.bloc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+
+  h2 { margin: 0; font-size: 20px; font-weight: 800; }
+}
+
+.etiquette {
+  margin: 0;
+  color: var(--ludo-texte-doux);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.code {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px;
+  border: 2px dashed var(--ludo-or);
+  border-radius: 18px;
+  background: rgb(255 201 60 / 10%);
+  color: var(--ludo-or);
+  font-size: 46px;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+
+  ion-icon { font-size: 24px; }
+}
+
+.aide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    background: rgb(0 0 0 / 18%);
+
+    &.vide { opacity: 0.6; }
+  }
+}
+
+.jeton {
+  width: 30px;
+  height: 30px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--couleur-clair), var(--couleur) 60%, var(--couleur-fonce));
+}
+
+.nom { flex: 1; font-size: 17px; font-weight: 700; }
+
+.badge {
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--ludo-or);
+  color: #3b2a1e;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.hote { color: var(--ludo-or); font-size: 20px; }
+
+.champ {
+  --border-radius: 14px;
+  --highlight-color-focused: var(--ludo-or);
+  font-size: 18px;
+}
+
+.code-saisie { letter-spacing: 0.04em; }
+
+.erreur {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgb(232 71 59 / 20%);
+  color: #ffb4ab;
+  font-weight: 700;
+  text-align: center;
+}

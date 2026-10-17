@@ -1,0 +1,139 @@
+:host {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.plateau {
+  width: 100%;
+  max-width: min(100%, calc(100vh - 260px));
+  aspect-ratio: 1;
+  filter: drop-shadow(0 14px 24px rgb(0 0 0 / 45%));
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.c-ROUGE { fill: var(--ludo-rouge); stroke: var(--ludo-rouge); }
+.c-VERT { fill: var(--ludo-vert); stroke: var(--ludo-vert); }
+.c-JAUNE { fill: var(--ludo-jaune); stroke: var(--ludo-jaune); }
+.c-BLEU { fill: var(--ludo-bleu); stroke: var(--ludo-bleu); }
+
+.cadre { fill: var(--ludo-cadre); }
+.fond { fill: var(--ludo-trait); }
+.base { stroke-width: 0; }
+.base-interieur { fill: var(--ludo-case); }
+.emplacement { fill-opacity: 0.22; stroke-width: 0.06; }
+
+.case {
+  fill: var(--ludo-case);
+  stroke: #d8c9ad;
+  stroke-width: 0.035;
+}
+.case.c-ROUGE { fill: var(--ludo-rouge); }
+.case.c-VERT { fill: var(--ludo-vert); }
+.case.c-JAUNE { fill: var(--ludo-jaune); }
+.case.c-BLEU { fill: var(--ludo-bleu); }
+.case.depart, .case.maison { stroke: rgb(0 0 0 / 15%); }
+.fleche { fill: #fff; }
+.triangle { stroke: var(--ludo-case); stroke-width: 0.05; }
+
+.blocage {
+  fill: none;
+  stroke-width: 0.08;
+  stroke-dasharray: 0.14 0.08;
+}
+
+.destination { cursor: pointer; }
+.destination-halo {
+  fill: var(--ludo-surbrillance);
+  fill-opacity: 0.3;
+  stroke: var(--ludo-surbrillance);
+  stroke-width: 0.09;
+  animation: pulsation 0.8s ease-in-out infinite alternate;
+}
+.destination-point { fill: var(--ludo-surbrillance); }
+.destination-zone { fill: transparent; }
+
+.pion { transition: transform 130ms ease-out; }
+.pion-zone { fill: transparent; }
+.pion-ombre { fill: rgb(0 0 0 / 30%); }
+.pion-anneau { fill: none; stroke: none; }
+.pion-corps { stroke: #fff; stroke-width: 0.06; }
+.pion-coeur { fill: #fff; fill-opacity: 0.35; pointer-events: none; }
+
+.pion.prisonnier .pion-corps {
+  stroke: var(--ludo-trait);
+  stroke-dasharray: 0.08 0.06;
+  stroke-width: 0.07;
+}
+
+.pion.jouable { cursor: pointer; }
+.pion.jouable .pion-corps-groupe {
+  animation: sautiller 0.7s ease-in-out infinite alternate;
+}
+.pion.jouable .pion-anneau {
+  stroke: var(--ludo-surbrillance);
+  stroke-width: 0.09;
+}
+.pion.selectionne .pion-corps-groupe { animation: none; }
+.pion.selectionne .pion-anneau {
+  stroke: #fff;
+  stroke-width: 0.14;
+}
+
+@keyframes pulsation {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
+}
+
+// Le groupe porte déjà une rotation (contre celle du plateau) : on ne fait varier que la taille.
+@keyframes sautiller {
+  from { scale: 1; }
+  to { scale: 1.16; }
+}
+
+.choix {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 18px 16px calc(var(--ion-safe-area-bottom, 0px) + 18px);
+  border-top: 2px solid var(--ludo-or);
+  border-radius: 26px 26px 0 0;
+  background: rgb(16 23 58 / 96%);
+  box-shadow: 0 -12px 30px rgb(0 0 0 / 45%);
+  animation: monter 200ms ease-out;
+}
+
+@keyframes monter {
+  from { transform: translateY(100%); }
+}
+
+.choix-titre {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.choix-bouton { font-size: 18px; min-height: 52px; }
+
+.choix-annuler {
+  min-height: 40px;
+  border: none;
+  background: transparent;
+  color: var(--ludo-texte-doux);
+  font-family: var(--ludo-police);
+  font-size: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pion { transition: none; }
+  .destination-halo, .pion.jouable .pion-corps-groupe, .choix { animation: none; }
+}
