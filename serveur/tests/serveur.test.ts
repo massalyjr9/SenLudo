@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { InfoSalon, MESSAGES, MajPartie, ReponseEntree, ReponseSimple } from 'ludo-senegal-moteur';
+import { AvisExclusion, InfoSalon, MESSAGES, MajPartie, ReponseEntree, ReponseSimple } from 'ludo-senegal-moteur';
 import { Socket, io } from 'socket.io-client';
 import { creerServeur } from '../src/serveur.js';
 
@@ -25,7 +25,7 @@ function attendre<T>(socket: Socket, message: string, condition: (donnees: T) =>
 }
 
 beforeEach(async () => {
-  serveur = creerServeur({ port: 0, delaiBot: 5, delaiAbsent: 20 });
+  serveur = creerServeur({ port: 0, delaiBot: 5, delaiLancer: 20, delaiChoix: 20 });
   const port = await serveur.ecouter();
   adresse = `http://localhost:${port}`;
 });
@@ -33,7 +33,7 @@ beforeEach(async () => {
 /** Remplace le serveur par défaut par un serveur aux options données, pour un test précis. */
 async function redemarrer(options: Parameters<typeof creerServeur>[0]) {
   await serveur.fermer();
-  serveur = creerServeur({ port: 0, delaiBot: 5, delaiAbsent: 20, ...options });
+  serveur = creerServeur({ port: 0, delaiBot: 5, delaiLancer: 20, delaiChoix: 20, ...options });
   const port = await serveur.ecouter();
   adresse = `http://localhost:${port}`;
 }
@@ -99,6 +99,59 @@ describe('Serveur de parties', () => {
     const salon = await majSalon;
     expect(salon.joueurs.find((j) => j.couleur === 'ROUGE')?.connecte).toBe(true);
     expect(salon.joueurs.find((j) => j.couleur === 'JAUNE')?.bot).toBe(true);
+  });
+});
+
+describe('Délais et départs', () => {
+  /** Crée une partie à deux joueurs humains déjà démarrée. */
+  async function partieADeux() {
+    const hote = client();
+    const invite = client();
+    const creation = (await hote.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 })) as ReponseEntree;
+    if (!creation.ok) throw new Error(creation.erreur);
+    const entree = (await invite.emitWithAck(MESSAGES.rejoindre, { code: creation.code, nom: 'Moussa' })) as ReponseEntree;
+    if (!entree.ok) throw new Error(entree.erreur);
+    const debut = attendre<MajPartie>(hote, MESSAGES.majPartie);
+    await hote.emitWithAck(MESSAGES.demarrer, { completerAvecBots: false });
+    return { hote, invite, creation, entree, debut: await debut };
+  }
+
+  it('annonce le temps laissé pour lancer le dé', async () => {
+    await redemarrer({ delaiLancer: 5000, delaiChoix: 10000 });
+    const { debut } = await partieADeux();
+    expect(debut.delai).toEqual({ restant: 5000, total: 5000 });
+  });
+
+  it('retire le joueur qui ne joue pas pendant trois tours, sans retour possible', async () => {
+    const { hote, invite, creation } = await partieADeux();
+    const exclusionHote = attendre<AvisExclusion>(hote, MESSAGES.exclu);
+    const exclusionInvite = attendre<AvisExclusion>(invite, MESSAGES.exclu);
+    const avis = await Promise.race([exclusionHote, exclusionInvite]);
+    expect(avis.message).toContain('3 tours');
+
+    const exclu = (await Promise.race([exclusionHote.then(() => hote), exclusionInvite.then(() => invite)])) === hote;
+    const jeton = exclu ? creation.jeton : undefined;
+    if (jeton) {
+      const retour = (await hote.emitWithAck(MESSAGES.rejoindre, { code: creation.code, nom: 'Awa', jeton })) as ReponseEntree;
+      expect(retour.ok).toBe(false);
+      if (!retour.ok) expect(retour.erreur).toContain('quitté');
+    }
+  });
+
+  it('un joueur qui quitte une partie commencée ne peut plus la rejoindre avec le code', async () => {
+    await redemarrer({ delaiLancer: 5000, delaiChoix: 10000 });
+    const { invite, creation, entree } = await partieADeux();
+    if (!entree.ok) return;
+    invite.emit(MESSAGES.quitter);
+    const avecJeton = (await invite.emitWithAck(MESSAGES.rejoindre, {
+      code: creation.code,
+      nom: 'Moussa',
+      jeton: entree.jeton,
+    })) as ReponseEntree;
+    expect(avecJeton.ok).toBe(false);
+    if (!avecJeton.ok) expect(avecJeton.erreur).toContain('quitté');
+    const sansJeton = (await invite.emitWithAck(MESSAGES.rejoindre, { code: creation.code, nom: 'Moussa' })) as ReponseEntree;
+    expect(sansJeton.ok).toBe(false);
   });
 });
 

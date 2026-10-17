@@ -6,13 +6,15 @@ import {
   DemandeDemarrage,
   DemandeJouer,
   DemandeRejoindre,
+  EtatPartie,
   MESSAGES,
+  MajPartie,
   ReponseEntree,
   ReponseSimple,
 } from 'ludo-senegal-moteur';
 import { Server, Socket } from 'socket.io';
 import { Limiteur } from './limiteur.js';
-import { Salon, nettoyerNom } from './salon.js';
+import { Attendu, Salon, TOURS_INACTIFS_MAX, nettoyerNom } from './salon.js';
 
 export interface OptionsServeur {
   port: number;
@@ -20,8 +22,10 @@ export interface OptionsServeur {
   origines: string[] | '*';
   /** Délai avant qu'un bot joue (ms). */
   delaiBot: number;
-  /** Délai avant qu'un bot remplace un joueur déconnecté (ms). */
-  delaiAbsent: number;
+  /** Temps laissé à un joueur pour lancer le dé avant que le serveur le fasse (ms). */
+  delaiLancer: number;
+  /** Temps laissé à un joueur pour choisir son pion avant que le serveur le fasse (ms). */
+  delaiChoix: number;
   /** Durée d'inactivité après laquelle un salon commencé est supprimé (ms). */
   dureeVieSalon: number;
   /** Durée d'inactivité d'un salon jamais commencé avant suppression (ms). */
@@ -38,7 +42,8 @@ export const OPTIONS_PAR_DEFAUT: OptionsServeur = {
   port: 3000,
   origines: '*',
   delaiBot: 900,
-  delaiAbsent: 5000,
+  delaiLancer: 5000,
+  delaiChoix: 10000,
   dureeVieSalon: 2 * 60 * 60 * 1000,
   dureeVieSalonNonDemarre: 10 * 60 * 1000,
   maxSalons: 500,
@@ -52,6 +57,8 @@ const LONGUEUR_CODE = 5;
 const TAILLE_MESSAGE_MAX = 4 * 1024;
 /** Même message pour un code inconnu et un salon déjà commencé, pour ne rien révéler. */
 const SALON_INDISPONIBLE = 'Ce salon n’est pas disponible.';
+const PARTIE_QUITTEE = 'Tu as quitté cette partie : tu ne peux plus y revenir.';
+const AVIS_EXCLUSION = `Tu n’as pas joué pendant ${TOURS_INACTIFS_MAX} tours : tu as été retiré de la partie.`;
 
 interface DonneesSocket {
   code?: string;
@@ -59,6 +66,15 @@ interface DonneesSocket {
 }
 
 type Rappel<T> = (reponse: T) => void;
+
+/** Action automatique programmée pour un salon, et l'état de la partie pour lequel elle l'a été. */
+interface Attente {
+  minuterie: ReturnType<typeof setTimeout>;
+  etat: EtatPartie;
+  attendu: Attendu;
+  echeance: number;
+  total: number;
+}
 
 export function creerServeur(options: Partial<OptionsServeur> = {}) {
   const config = { ...OPTIONS_PAR_DEFAUT, ...options };
@@ -74,7 +90,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
   });
 
   const salons = new Map<string, Salon>();
-  const minuteries = new Map<string, ReturnType<typeof setTimeout>>();
+  const attentes = new Map<string, Attente>();
   /** Socket en cours de chaque place (« code:couleur »), pour ignorer la déconnexion d'un ancien socket. */
   const socketsActifs = new Map<string, string>();
   const limiteur = new Limiteur(config.maxActions, config.fenetreActions);
@@ -88,33 +104,63 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
   };
 
   const diffuser = (salon: Salon) => {
+    const delai = planifier(salon);
     io.to(salon.code).emit(MESSAGES.majSalon, salon.info());
-    const maj = salon.maj();
+    const maj = salon.maj(delai);
     if (maj) io.to(salon.code).emit(MESSAGES.majPartie, maj);
-    planifier(salon);
   };
 
-  /** Fait jouer les bots et les joueurs absents, une action à la fois. */
-  const planifier = (salon: Salon) => {
-    const existante = minuteries.get(salon.code);
-    if (existante) clearTimeout(existante);
-    minuteries.delete(salon.code);
-    if (!salon.tourAutomatique()) return;
+  const annuler = (code: string) => {
+    const attente = attentes.get(code);
+    if (attente) clearTimeout(attente.minuterie);
+    attentes.delete(code);
+  };
 
-    const actif = salon.etat!.joueurs[salon.etat!.tour];
-    const absent = !salon.participant(actif)?.bot;
+  /**
+   * Programme la prochaine action automatique : un bot joue vite, un humain a un délai pour lancer
+   * ou choisir, après quoi le serveur joue pour lui. Une simple mise à jour du salon (connexion,
+   * départ d'un autre joueur) ne relance pas le délai. Renvoie le temps laissé au joueur humain.
+   */
+  const planifier = (salon: Salon): MajPartie['delai'] => {
+    const attendu = salon.attendu();
+    const existante = attentes.get(salon.code);
+    if (existante && existante.etat === salon.etat && existante.attendu === attendu) {
+      return attendu === 'HUMAIN' ? { restant: Math.max(0, existante.echeance - Date.now()), total: existante.total } : null;
+    }
+    annuler(salon.code);
+    if (!attendu) return null;
+
+    const total = attendu === 'BOT' ? config.delaiBot : salon.etat!.phase === 'LANCER' ? config.delaiLancer : config.delaiChoix;
     const minuterie = setTimeout(() => {
-      minuteries.delete(salon.code);
-      salon.jouerAutomatiquement();
+      attentes.delete(salon.code);
+      if (attendu === 'BOT') {
+        salon.jouerAutomatiquement();
+      } else {
+        const exclu = salon.expirer();
+        if (exclu) {
+          retirerSocket(salon, exclu, AVIS_EXCLUSION);
+          if (salon.participants.every((p) => p.bot)) return supprimer(salon.code);
+        }
+      }
       diffuser(salon);
-    }, absent ? config.delaiAbsent : config.delaiBot);
-    minuteries.set(salon.code, minuterie);
+    }, total);
+    attentes.set(salon.code, { minuterie, etat: salon.etat!, attendu, echeance: Date.now() + total, total });
+    return attendu === 'HUMAIN' ? { restant: total, total } : null;
+  };
+
+  /** Sort de la partie le socket d'un joueur retiré, en le prévenant. */
+  const retirerSocket = (salon: Salon, couleur: Couleur, message: string) => {
+    const cle = `${salon.code}:${couleur}`;
+    const socket = io.sockets.sockets.get(socketsActifs.get(cle) ?? '');
+    socketsActifs.delete(cle);
+    if (!socket) return;
+    socket.emit(MESSAGES.exclu, { message });
+    socket.leave(salon.code);
+    socket.data = {};
   };
 
   const supprimer = (code: string) => {
-    const minuterie = minuteries.get(code);
-    if (minuterie) clearTimeout(minuterie);
-    minuteries.delete(code);
+    annuler(code);
     salons.delete(code);
     for (const cle of [...socketsActifs.keys()]) if (cle.startsWith(`${code}:`)) socketsActifs.delete(cle);
   };
@@ -180,6 +226,9 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
           quitterSalonActuel(socket);
           return entrer(socket, salon, retour.couleur, retour.jeton, repondreA);
         }
+      }
+      if (typeof demande.jeton === 'string' && salon.aQuitte(demande.jeton)) {
+        return repondreA({ ok: false, erreur: PARTIE_QUITTEE });
       }
       if (salon.demarre) return repondreA({ ok: false, erreur: SALON_INDISPONIBLE });
       const nom = nettoyerNom(demande?.nom);

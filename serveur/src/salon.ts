@@ -24,13 +24,21 @@ export const PLACES_PAR_NOMBRE: Readonly<Record<number, Couleur[]>> = {
 
 export const LONGUEUR_NOM_MAX = 16;
 
+/** Après ce nombre de tours de suite sans rien faire, le joueur est retiré de la partie. */
+export const TOURS_INACTIFS_MAX = 3;
+
 export interface Participant {
   couleur: Couleur;
   nom: string;
   jeton: string;
   bot: boolean;
   connecte: boolean;
+  /** Tours de suite où le serveur a dû tout jouer à sa place. */
+  toursInactifs: number;
 }
+
+/** Qui doit agir maintenant : un bot, un humain (connecté ou non), ou personne. */
+export type Attendu = 'BOT' | 'HUMAIN' | null;
 
 export type Resultat<T = void> = { ok: true; valeur: T } | { ok: false; erreur: string };
 
@@ -54,6 +62,11 @@ export class Salon {
   etat: EtatPartie | null = null;
   derniereAction: ActionPartie = null;
   derniereActivite = Date.now();
+  /** Ce qui s'est passé pendant le tour en cours, pour compter les tours sans action. */
+  private aAgiCeTour = false;
+  private remplaceCeTour = false;
+  /** Couleur retirée par la dernière action, s'il y en a une. */
+  private exclu: Couleur | null = null;
 
   constructor(
     readonly code: string,
@@ -81,7 +94,7 @@ export class Salon {
     if (this.demarre) return echec('La partie a déjà commencé.');
     const libre = this.places.find((c) => !this.participant(c));
     if (!libre) return echec('Le salon est complet.');
-    const participant: Participant = { couleur: libre, nom, jeton: randomUUID(), bot: false, connecte: true };
+    const participant: Participant = { couleur: libre, nom, jeton: randomUUID(), bot: false, connecte: true, toursInactifs: 0 };
     this.participants.push(participant);
     this.hote ??= libre;
     this.toucher();
@@ -102,7 +115,15 @@ export class Salon {
     if (participant) participant.connecte = false;
   }
 
-  /** Avant le départ, le joueur libère sa place. Pendant la partie, un bot le remplace. */
+  /** Vrai si ce jeton est celui d'un joueur qui a quitté la partie ou en a été retiré. */
+  aQuitte(jeton: string): boolean {
+    return this.demarre && this.participants.some((p) => p.bot && p.jeton === jeton);
+  }
+
+  /**
+   * Avant le départ, le joueur libère sa place. Pendant la partie, un bot le remplace
+   * pour de bon : son jeton ne permet plus de revenir.
+   */
   quitter(couleur: Couleur) {
     const participant = this.participant(couleur);
     if (!participant) return;
@@ -125,7 +146,7 @@ export class Salon {
     if (completerAvecBots) {
       for (const couleur of this.places) {
         if (!this.participant(couleur)) {
-          this.participants.push({ couleur, nom: `Bot ${couleur.toLowerCase()}`, jeton: randomUUID(), bot: true, connecte: true });
+          this.participants.push({ couleur, nom: `Bot ${couleur.toLowerCase()}`, jeton: randomUUID(), bot: true, connecte: true, toursInactifs: 0 });
         }
       }
     }
@@ -138,43 +159,81 @@ export class Salon {
   }
 
   lancer(par: Couleur): Resultat {
+    return this.lancerPour(par, false);
+  }
+
+  jouer(par: Couleur, cle: string): Resultat {
+    return this.jouerPour(par, cle, false);
+  }
+
+  attendu(): Attendu {
+    if (!this.etat || this.etat.phase === 'TERMINEE') return null;
+    const participant = this.participant(joueurActif(this.etat));
+    return !participant || participant.bot ? 'BOT' : 'HUMAIN';
+  }
+
+  /** Fait jouer le bot dont c'est le tour. */
+  jouerAutomatiquement(): void {
+    if (this.attendu() === 'BOT') this.agirALaPlace();
+  }
+
+  /**
+   * Le joueur humain dont c'est le tour a laissé passer son délai : le serveur agit à sa place.
+   * Renvoie sa couleur s'il vient d'être retiré de la partie pour inactivité.
+   */
+  expirer(): Couleur | null {
+    if (this.attendu() !== 'HUMAIN') return null;
+    return this.agirALaPlace();
+  }
+
+  private agirALaPlace(): Couleur | null {
+    const couleur = joueurActif(this.etat!);
+    if (this.etat!.phase === 'LANCER') return this.lancerPour(couleur, true).ok ? this.exclu : null;
+    const coup = choisirCoupBot(this.etat!);
+    return coup && this.jouerPour(couleur, cleCoup(coup), true).ok ? this.exclu : null;
+  }
+
+  private lancerPour(par: Couleur, automatique: boolean): Resultat {
     const verification = this.verifierTour(par, 'LANCER');
     if (!verification.ok) return verification;
     const valeur = this.tirage();
     this.etat = lancerDe(this.etat!, valeur);
     this.derniereAction = { type: 'LANCER', valeur };
-    this.toucher();
+    this.apresAction(par, automatique);
     return succes(undefined);
   }
 
-  jouer(par: Couleur, cle: string): Resultat {
+  private jouerPour(par: Couleur, cle: string, automatique: boolean): Resultat {
     const verification = this.verifierTour(par, 'JOUER');
     if (!verification.ok) return verification;
     const coup = coupsPossibles(this.etat!).find((c) => cleCoup(c) === cle);
     if (!coup) return echec('Coup interdit.');
     this.etat = jouer(this.etat!, coup);
     this.derniereAction = { type: 'COUP', coup };
-    this.toucher();
+    this.apresAction(par, automatique);
     return succes(undefined);
   }
 
-  /** Vrai si le joueur dont c'est le tour est un bot ou s'est déconnecté. */
-  tourAutomatique(): boolean {
-    if (!this.etat || this.etat.phase === 'TERMINEE') return false;
-    const participant = this.participant(joueurActif(this.etat));
-    return !participant || participant.bot || !participant.connecte;
-  }
+  /** Compte les tours sans action : au bout de TOURS_INACTIFS_MAX, le joueur est retiré. */
+  private apresAction(par: Couleur, automatique: boolean) {
+    this.toucher();
+    this.exclu = null;
+    if (automatique) this.remplaceCeTour = true;
+    else this.aAgiCeTour = true;
+    const tourFini = this.etat!.phase === 'TERMINEE' || joueurActif(this.etat!) !== par;
+    if (!tourFini) return;
 
-  /** Joue une action (lancer ou coup) à la place du joueur actif. */
-  jouerAutomatiquement(): void {
-    if (!this.tourAutomatique()) return;
-    const couleur = joueurActif(this.etat!);
-    if (this.etat!.phase === 'LANCER') {
-      this.lancer(couleur);
-      return;
+    const participant = this.participant(par);
+    if (participant && !participant.bot) {
+      if (this.aAgiCeTour) participant.toursInactifs = 0;
+      else if (this.remplaceCeTour) participant.toursInactifs++;
+      if (participant.toursInactifs >= TOURS_INACTIFS_MAX && this.etat!.phase !== 'TERMINEE') {
+        this.quitter(par);
+        this.exclu = par;
+      }
     }
-    const coup = choisirCoupBot(this.etat!);
-    if (coup) this.jouer(couleur, cleCoup(coup));
+    this.aAgiCeTour = false;
+    this.remplaceCeTour = false;
   }
 
   info(): InfoSalon {
@@ -187,8 +246,8 @@ export class Salon {
     };
   }
 
-  maj(): MajPartie | null {
-    return this.etat ? { etat: this.etat, action: this.derniereAction } : null;
+  maj(delai: MajPartie['delai'] = null): MajPartie | null {
+    return this.etat ? { etat: this.etat, action: this.derniereAction, delai } : null;
   }
 
   private verifierTour(par: Couleur, phase: 'LANCER' | 'JOUER'): Resultat {

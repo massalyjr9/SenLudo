@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleCoup, coupsPossibles, joueurActif } from 'ludo-senegal-moteur';
-import { Salon, nettoyerNom } from '../src/salon.js';
+import { Salon, TOURS_INACTIFS_MAX, nettoyerNom } from '../src/salon.js';
 
 /** Dé truqué : renvoie les valeurs dans l'ordre, puis 1. */
 function de(...valeurs: number[]) {
@@ -71,17 +71,60 @@ describe('Salon', () => {
     expect(salon.derniereAction).toEqual({ type: 'COUP', coup: sortie });
   });
 
-  it('un joueur déconnecté est remplacé par le bot, puis reprend sa place avec son jeton', () => {
+  it('un joueur déconnecté laisse le serveur jouer à l’expiration, puis reprend sa place avec son jeton', () => {
     const { salon, participants } = salonAvec(['Awa', 'Moussa']);
     salon.demarrer('ROUGE', false);
     salon.deconnecter('ROUGE');
-    expect(salon.tourAutomatique()).toBe(true);
+    expect(salon.attendu()).toBe('HUMAIN');
     salon.jouerAutomatiquement();
+    expect(salon.derniereAction).toBeNull();
+    salon.expirer();
     expect(salon.derniereAction?.type).toBe('LANCER');
 
     expect(salon.reprendre('mauvais-jeton')).toBeNull();
     expect(salon.reprendre(participants[0].jeton)?.couleur).toBe('ROUGE');
-    expect(salon.tourAutomatique()).toBe(false);
+  });
+
+  it('à l’expiration du délai, le serveur lance le dé puis choisit le pion à la place du joueur', () => {
+    const { salon } = salonAvec(['Awa', 'Moussa'], 2, de(6, 3));
+    salon.demarrer('ROUGE', false);
+    expect(salon.expirer()).toBeNull();
+    expect(salon.derniereAction).toEqual({ type: 'LANCER', valeur: 6 });
+    salon.expirer();
+    expect(salon.etat!.phase).toBe('JOUER');
+    salon.expirer();
+    expect(salon.derniereAction?.type).toBe('COUP');
+  });
+
+  it('un joueur qui ne fait rien pendant trois tours est retiré et ne peut plus revenir', () => {
+    const { salon, participants } = salonAvec(['Awa', 'Moussa']);
+    salon.demarrer('ROUGE', false);
+    const exclus: (string | null)[] = [];
+    // Avec des 1, personne ne sort : chaque tour se résume à un lancer.
+    for (let tour = 0; tour < TOURS_INACTIFS_MAX; tour++) {
+      exclus.push(salon.expirer());
+      expect(joueurActif(salon.etat!)).toBe('JAUNE');
+      expect(salon.lancer('JAUNE').ok).toBe(true);
+    }
+    expect(exclus).toEqual([null, null, 'ROUGE']);
+    expect(salon.participant('ROUGE')?.bot).toBe(true);
+    expect(salon.participant('JAUNE')?.bot).toBe(false);
+    expect(salon.attendu()).toBe('BOT');
+
+    expect(salon.reprendre(participants[0].jeton)).toBeNull();
+    expect(salon.aQuitte(participants[0].jeton)).toBe(true);
+    expect(salon.aQuitte(participants[1].jeton)).toBe(false);
+  });
+
+  it('jouer soi-même remet à zéro le compte des tours sans action', () => {
+    const { salon } = salonAvec(['Awa', 'Moussa']);
+    salon.demarrer('ROUGE', false);
+    for (let tour = 0; tour < 2 * TOURS_INACTIFS_MAX; tour++) {
+      if (tour % TOURS_INACTIFS_MAX === TOURS_INACTIFS_MAX - 1) salon.lancer('ROUGE');
+      else expect(salon.expirer()).toBeNull();
+      salon.lancer('JAUNE');
+    }
+    expect(salon.participant('ROUGE')?.bot).toBe(false);
   });
 
   it('quitter avant le départ libère la place et passe l’hôte au suivant', () => {
@@ -96,6 +139,7 @@ describe('Salon', () => {
     salon.demarrer('ROUGE', false);
     salon.quitter('JAUNE');
     expect(salon.participant('JAUNE')?.bot).toBe(true);
+    expect(salon.aQuitte(salon.participant('JAUNE')!.jeton)).toBe(true);
   });
 
   it('une partie entre bots va jusqu’au bout', () => {
@@ -103,7 +147,7 @@ describe('Salon', () => {
     salon.demarrer('ROUGE', true);
     salon.quitter('ROUGE');
     for (let i = 0; i < 100_000 && salon.etat!.phase !== 'TERMINEE'; i++) {
-      expect(salon.tourAutomatique()).toBe(true);
+      expect(salon.attendu()).toBe('BOT');
       salon.jouerAutomatiquement();
     }
     expect(salon.etat!.phase).toBe('TERMINEE');

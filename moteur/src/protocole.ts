@@ -27,6 +27,16 @@ export interface MajPartie {
   etat: EtatPartie;
   /** Dernière action jouée, pour l'animer. Null après une reconnexion. */
   action: ActionPartie;
+  /**
+   * Temps laissé au joueur humain dont c'est le tour (ms) avant que le serveur joue à sa place,
+   * et durée totale de ce délai. Null si c'est à un bot ou si la partie est finie.
+   */
+  delai: { restant: number; total: number } | null;
+}
+
+/** Envoyé au joueur retiré de la partie après trop de tours sans jouer. */
+export interface AvisExclusion {
+  message: string;
 }
 
 export interface DemandeCreation {
@@ -66,4 +76,5 @@ export const MESSAGES = {
   lancer: 'partie:lancer',
   jouer: 'partie:jouer',
   majPartie: 'partie:maj',
+  exclu: 'partie:exclu',
 } as const;
