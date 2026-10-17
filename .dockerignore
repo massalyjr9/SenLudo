@@ -1,0 +1,7 @@
+# Seuls moteur/ et serveur/ servent à l'image du serveur
+app
+**/node_modules
+**/dist
+**/.angular
+*.md
+!moteur/README.md

@@ -1,0 +1,18 @@
+# Déploiement du serveur de parties en ligne sur Render (Blueprint).
+# Render construit l'image avec serveur/Dockerfile depuis la racine du dépôt.
+services:
+  - type: web
+    name: senludo-serveur
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./serveur/Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    autoDeploy: true
+    # Ne redéployer que si le moteur ou le serveur changent (pas pour l'app).
+    buildFilter:
+      paths:
+        - moteur/**
+        - serveur/**
+        - render.yaml
