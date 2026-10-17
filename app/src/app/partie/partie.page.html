@@ -2,14 +2,26 @@
   @if (partie().etat(); as etat) {
     <div class="ecran">
       <header class="barre">
-        <button type="button" class="bouton-rond" aria-label="Quitter la partie" (click)="quitter()">
+        <button type="button" class="bouton-rond" aria-label="Retour à l'accueil" (click)="retourAccueil()">
           <ion-icon name="arrow-back" />
         </button>
         <p class="consigne" aria-live="polite">{{ consigne() }}</p>
         <button type="button" class="bouton-rond" aria-label="Règles du jeu" (click)="ouvrirRegles()">
           <ion-icon name="book-outline" />
         </button>
+        <button type="button" class="bouton-rond" aria-label="Quitter la partie" (click)="quitter()">
+          <ion-icon name="exit-outline" />
+        </button>
       </header>
+
+      @if (estEnLigne()) {
+        <div class="chrono" [class.cache]="!chrono()" [class.urgent]="(chrono()?.secondes ?? 9) <= 3" [class.mon-tour]="chrono()?.monTour">
+          <span class="chrono-piste">
+            <span class="chrono-barre" [style.transform]="'scaleX(' + (chrono()?.fraction ?? 0) + ')'"></span>
+          </span>
+          <span class="chrono-texte" role="timer">{{ chrono()?.secondes ?? 0 }} s</span>
+        </div>
+      }
 
       <ng-template #carte let-j let-droite="droite">
         @if (j) {

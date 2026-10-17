@@ -58,6 +58,14 @@ export class EnLignePage {
     });
   }
 
+  ionViewWillEnter() {
+    const exclusion = this.partie.exclusion();
+    if (!exclusion) return;
+    this.partie.exclusion.set(null);
+    this.session.set(null);
+    this.erreur.set(exclusion);
+  }
+
   retour() {
     this.navigation.navigateBack('/accueil');
   }

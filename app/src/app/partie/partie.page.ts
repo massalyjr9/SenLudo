@@ -1,8 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { IonContent, IonIcon, NavController } from '@ionic/angular';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { AlertController, IonContent, IonIcon, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowBack, bookOutline, home, refresh, trophy } from 'ionicons/icons';
+import { arrowBack, bookOutline, exitOutline, home, refresh, trophy } from 'ionicons/icons';
 import { Coup, coupsPossibles } from 'ludo-senegal-moteur';
 import { CarteJoueurComponent } from './carte-joueur.component';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
@@ -25,6 +25,9 @@ export class PartiePage {
   private readonly locale = inject(PartieLocaleService);
   private readonly enLigne = inject(PartieEnLigneService);
   private readonly navigation = inject(NavController);
+  private readonly alertes = inject(AlertController);
+  /** Avance quatre fois par seconde pour le compte à rebours. */
+  private readonly horloge = signal(Date.now());
 
   readonly partie = computed((): ControleurPartie => (this.mode() === 'en-ligne' ? this.enLigne : this.locale));
   readonly estEnLigne = computed(() => this.mode() === 'en-ligne');
@@ -73,6 +76,19 @@ export class PartiePage {
     return `${qui}touche un pion`;
   });
 
+  /** Temps laissé au joueur actif en ligne avant que le serveur joue à sa place. */
+  readonly chrono = computed(() => {
+    const delai = this.estEnLigne() ? this.enLigne.delai() : null;
+    if (!delai) return null;
+    const restant = Math.max(0, delai.echeance - this.horloge());
+    const couleur = this.partie().couleurActive();
+    return {
+      secondes: Math.ceil(restant / 1000),
+      fraction: restant / delai.total,
+      monTour: couleur !== null && this.partie().couleursLocales().includes(couleur),
+    };
+  });
+
   /** Pions arrivés au centre, par couleur. */
   readonly arrives = computed(() => {
     const etat = this.partie().etat();
@@ -92,7 +108,13 @@ export class PartiePage {
   }));
 
   constructor() {
-    addIcons({ arrowBack, bookOutline, home, refresh, trophy });
+    addIcons({ arrowBack, bookOutline, exitOutline, home, refresh, trophy });
+    const minuterie = setInterval(() => this.horloge.set(Date.now()), 250);
+    inject(DestroyRef).onDestroy(() => clearInterval(minuterie));
+    // Retiré par le serveur pour inactivité : l'écran en ligne affiche la raison.
+    effect(() => {
+      if (this.estEnLigne() && this.enLigne.exclusion()) this.navigation.navigateRoot('/en-ligne');
+    });
   }
 
   ionViewWillEnter() {
@@ -113,8 +135,29 @@ export class PartiePage {
     this.partie().jouer(coup);
   }
 
-  quitter() {
+  /** Revient à l'accueil sans quitter : la partie continue et peut être reprise. */
+  retourAccueil() {
     this.navigation.navigateBack('/accueil');
+  }
+
+  /** Quitte la partie pour de bon, après confirmation. */
+  async quitter() {
+    const alerte = await this.alertes.create({
+      header: 'Quitter la partie ?',
+      message: this.estEnLigne()
+        ? 'Un bot prendra ta place et tu ne pourras plus revenir dans cette partie, même avec le code.'
+        : 'La partie sera perdue et ne pourra pas être reprise.',
+      buttons: [
+        { text: 'Annuler', role: 'cancel' },
+        { text: 'Quitter', role: 'destructive' },
+      ],
+    });
+    await alerte.present();
+    const { role } = await alerte.onDidDismiss();
+    if (role !== 'destructive') return;
+    if (this.estEnLigne()) this.enLigne.quitter();
+    else this.locale.abandonner();
+    this.navigation.navigateRoot('/accueil');
   }
 
   ouvrirRegles() {

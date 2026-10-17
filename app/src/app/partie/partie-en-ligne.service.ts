@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import {
+  AvisExclusion,
   Coup,
   Couleur,
   DemandeCreation,
@@ -36,6 +37,10 @@ export class PartieEnLigneService extends ControleurPartie {
   readonly connecte = signal(false);
   /** Vrai pendant qu'on attend le réveil du serveur. */
   readonly reveilEnCours = signal(false);
+  /** Heure locale (ms) à laquelle le serveur jouera à la place du joueur actif, et durée du délai. */
+  readonly delai = signal<{ echeance: number; total: number } | null>(null);
+  /** Message reçu quand le serveur nous a retiré de la partie pour inactivité. */
+  readonly exclusion = signal<string | null>(null);
   readonly couleursLocales = computed(() => {
     const couleur = this.maCouleur();
     return couleur ? [couleur] : [];
@@ -80,12 +85,18 @@ export class PartieEnLigneService extends ControleurPartie {
     return reponse.ok ? null : reponse.erreur;
   }
 
+  /** Quitte le salon pour de bon : pendant la partie, un bot prend la place et on ne peut plus revenir. */
   quitter() {
     this.socket?.emit(MESSAGES.quitter);
+    this.oublier();
+  }
+
+  private oublier() {
     effacerSession();
     this.salon.set(null);
     this.maCouleur.set(null);
     this.etat.set(null);
+    this.delai.set(null);
     this.dernierEtatRecu = null;
   }
 
@@ -166,9 +177,15 @@ export class PartieEnLigneService extends ControleurPartie {
     socket.on(MESSAGES.majPartie, (maj: MajPartie) => {
       const avant = this.dernierEtatRecu;
       this.dernierEtatRecu = maj.etat;
+      this.delai.set(maj.delai ? { echeance: Date.now() + maj.delai.restant, total: maj.delai.total } : null);
       if (maj.action?.type === 'LANCER') this.afficherLancer(maj.action.valeur, maj.etat);
       else if (maj.action?.type === 'COUP' && avant) this.afficherCoup(avant, maj.action.coup, maj.etat);
       else this.afficherEtat(maj.etat);
+    });
+
+    socket.on(MESSAGES.exclu, (avis: AvisExclusion) => {
+      this.oublier();
+      this.exclusion.set(avis.message);
     });
 
     return socket;

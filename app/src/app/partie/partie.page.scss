@@ -33,6 +33,44 @@
   text-overflow: ellipsis;
 }
 
+.chrono {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 18px;
+  opacity: 0.6;
+
+  &.cache { visibility: hidden; }
+  &.mon-tour { opacity: 1; }
+}
+
+.chrono-piste {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 15%);
+}
+
+.chrono-barre {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ludo-or);
+  transform-origin: left;
+  transition: transform 250ms linear, background-color 250ms;
+
+  .urgent & { background: #ff5a4f; }
+}
+
+.chrono-texte {
+  min-width: 34px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .rangee {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -131,5 +169,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .message, .fin, .fin-carte { animation: none; }
+  .chrono-barre { transition: none; }
   .confetti { display: none; }
 }

@@ -72,6 +72,16 @@ export class PartieLocaleService extends ControleurPartie {
     return true;
   }
 
+  /** Abandonne la partie pour de bon : elle ne pourra pas être reprise. */
+  abandonner() {
+    this.suspendre();
+    // Après la fin d'une animation éventuelle, qui sauvegarde encore l'état.
+    this.enFile(async () => {
+      effacerSauvegarde();
+      this.etat.set(null);
+    });
+  }
+
   /** Coupe les bots quand on quitte l'écran de la partie. */
   suspendre() {
     this.active = false;
@@ -135,5 +145,13 @@ function ecrireSauvegarde(sauvegarde: Sauvegarde) {
     localStorage.setItem(CLE_SAUVEGARDE, JSON.stringify(sauvegarde));
   } catch {
     // Stockage indisponible : la partie continue sans sauvegarde.
+  }
+}
+
+function effacerSauvegarde() {
+  try {
+    localStorage.removeItem(CLE_SAUVEGARDE);
+  } catch {
+    // Rien à faire.
   }
 }
