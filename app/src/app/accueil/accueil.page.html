@@ -60,6 +60,21 @@
             ></button>
           }
         </div>
+
+        <p class="etiquette">Niveau de l'ordi</p>
+        <div class="pastilles-choix" role="radiogroup" aria-label="Niveau de l'ordi">
+          @for (n of niveaux; track n) {
+            <button
+              type="button"
+              role="radio"
+              [class.choisi]="configuration().niveau === n"
+              [attr.aria-checked]="configuration().niveau === n"
+              (click)="choisirNiveau(n)"
+            >
+              {{ nomsNiveaux[n] }}
+            </button>
+          }
+        </div>
       } @else {
         <p class="aide texte-doux">Passez-vous le téléphone à chaque tour.</p>
       }
@@ -92,6 +107,16 @@
             <ion-icon [name]="t.icone" /> {{ t.libelle }}
           </button>
         }
+      </div>
+
+      <p class="etiquette">Sons</p>
+      <div class="pastilles-choix" role="radiogroup" aria-label="Sons">
+        <button type="button" role="radio" [class.choisi]="sons.actifs()" [attr.aria-checked]="sons.actifs()" (click)="sons.activer(true)">
+          <ion-icon name="volume-high-outline" /> Activés
+        </button>
+        <button type="button" role="radio" [class.choisi]="!sons.actifs()" [attr.aria-checked]="!sons.actifs()" (click)="sons.activer(false)">
+          <ion-icon name="volume-mute-outline" /> Coupés
+        </button>
       </div>
     </section>
   </main>

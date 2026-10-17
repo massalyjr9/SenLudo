@@ -1,4 +1,4 @@
-import { COULEURS, Couleur } from 'ludo-senegal-moteur';
+import { COULEURS, Couleur, NiveauBot } from 'ludo-senegal-moteur';
 import type { Place } from '../partie/partie-locale.service';
 
 export type ModeLocal = 'ORDINATEUR' | 'AMIS';
@@ -7,9 +7,10 @@ export interface Configuration {
   mode: ModeLocal;
   nombre: number;
   couleur: Couleur;
+  niveau: NiveauBot;
 }
 
-export const CONFIGURATION_PAR_DEFAUT: Configuration = { mode: 'ORDINATEUR', nombre: 2, couleur: 'ROUGE' };
+export const CONFIGURATION_PAR_DEFAUT: Configuration = { mode: 'ORDINATEUR', nombre: 2, couleur: 'ROUGE', niveau: 'NORMAL' };
 
 /**
  * Couleurs en jeu : à 2, les joueurs sont face à face ; à 3, la couleur choisie et les deux suivantes.

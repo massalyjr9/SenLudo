@@ -4,6 +4,7 @@ import {
   Coup,
   Couleur,
   EtatPartie,
+  NiveauBot,
   choisirCoupBot,
   creerPartie,
   jouer,
@@ -21,6 +22,8 @@ export type Place = 'ABSENT' | 'HUMAIN' | 'BOT';
 interface Sauvegarde {
   etat: EtatPartie;
   joueurs: JoueurPartie[];
+  /** Absent dans les sauvegardes d'avant les niveaux. */
+  niveau?: NiveauBot;
 }
 
 /** Partie jouée sur un seul téléphone, avec des joueurs humains et des bots. */
@@ -34,15 +37,17 @@ export class PartieLocaleService extends ControleurPartie {
 
   private minuterieBot: ReturnType<typeof setTimeout> | null = null;
   private active = false;
+  private niveau: NiveauBot = 'NORMAL';
 
   /** Recommence une partie avec les mêmes joueurs. */
   rejouer() {
     const places = { ROUGE: 'ABSENT', VERT: 'ABSENT', JAUNE: 'ABSENT', BLEU: 'ABSENT' } as Record<Couleur, Place>;
     for (const joueur of this.joueurs()) places[joueur.couleur] = joueur.type === 'BOT' ? 'BOT' : 'HUMAIN';
-    this.demarrer(places);
+    this.demarrer(places, this.niveau);
   }
 
-  demarrer(places: Record<Couleur, Place>) {
+  demarrer(places: Record<Couleur, Place>, niveau: NiveauBot) {
+    this.niveau = niveau;
     const couleurs = COULEURS.filter((c) => places[c] !== 'ABSENT');
     const joueurs = couleurs.map((couleur): JoueurPartie => {
       const bot = places[couleur] === 'BOT';
@@ -67,6 +72,7 @@ export class PartieLocaleService extends ControleurPartie {
     const sauvegarde = lireSauvegarde();
     if (!sauvegarde) return false;
     this.joueurs.set(sauvegarde.joueurs);
+    this.niveau = sauvegarde.niveau ?? 'NORMAL';
     this.active = true;
     this.afficherEtat(sauvegarde.etat);
     return true;
@@ -109,7 +115,7 @@ export class PartieLocaleService extends ControleurPartie {
   }
 
   protected override apresChangement(etat: EtatPartie) {
-    ecrireSauvegarde({ etat, joueurs: this.joueurs() });
+    ecrireSauvegarde({ etat, joueurs: this.joueurs(), niveau: this.niveau });
     this.planifierBot(etat);
   }
 
@@ -124,7 +130,7 @@ export class PartieLocaleService extends ControleurPartie {
       if (etat.phase === 'LANCER') {
         this.lancerPour();
       } else {
-        const coup = choisirCoupBot(etat);
+        const coup = choisirCoupBot(etat, Math.random, this.niveau);
         if (coup) this.jouerPour(coup);
       }
     }, DELAI_BOT);

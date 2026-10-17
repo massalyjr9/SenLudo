@@ -1,6 +1,7 @@
-import { Signal, computed, signal } from '@angular/core';
+import { Signal, computed, inject, signal } from '@angular/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Coup, Couleur, EtatPartie, Position, cheminCoup, joueurActif } from 'ludo-senegal-moteur';
+import { SonsService } from '../partage/sons.service';
 import { NOMS_COULEURS, messageEvenement } from './libelles';
 
 export type TypeJoueur = 'HUMAIN' | 'BOT' | 'DISTANT';
@@ -53,6 +54,7 @@ export abstract class ControleurPartie {
     );
   });
 
+  private readonly sons = inject(SonsService);
   private file: Promise<void> = Promise.resolve();
   private minuterieMessage: ReturnType<typeof setTimeout> | null = null;
 
@@ -75,6 +77,7 @@ export abstract class ControleurPartie {
       this.animationEnCours.set(true);
       this.deEnRoulement.set(true);
       vibrer();
+      this.sons.jouer('DE');
       const debut = Date.now();
       while (Date.now() - debut < DUREE_LANCER) {
         this.faceDe.set(1 + Math.floor(Math.random() * 6));
@@ -91,11 +94,18 @@ export abstract class ControleurPartie {
     this.animationEnCours.set(true);
     return this.enFile(async () => {
       this.animationEnCours.set(true);
+      if (coup.type === 'SORTIR' || coup.type === 'LIBERER') this.sons.jouer('SORTIE');
       for (const position of cheminCoup(avant, coup)) {
         this.surcharges.set({ [coup.pionId]: position });
+        if (coup.type !== 'SORTIR' && coup.type !== 'LIBERER') this.sons.jouer('PAS');
         await attendre(DUREE_PAS);
       }
-      if (coup.captures.length > 0) vibrer(ImpactStyle.Heavy);
+      if (coup.captures.length > 0) {
+        vibrer(ImpactStyle.Heavy);
+        this.sons.jouer('CAPTURE');
+      } else if (coup.destination.type === 'ARRIVE' && suivant.phase !== 'TERMINEE') {
+        this.sons.jouer('ARRIVEE');
+      }
       this.surcharges.set({});
       this.valider(suivant);
     });
@@ -108,7 +118,10 @@ export abstract class ControleurPartie {
   private valider(suivant: EtatPartie) {
     this.etat.set(suivant);
     this.animationEnCours.set(false);
-    if (suivant.evenement) this.afficherMessage(messageEvenement(suivant.evenement, this.nomDe(suivant.evenement.couleur)));
+    if (suivant.evenement) {
+      this.afficherMessage(messageEvenement(suivant.evenement, this.nomDe(suivant.evenement.couleur)));
+      this.sons.jouer(suivant.evenement.type === 'VICTOIRE' ? 'VICTOIRE' : 'PERDU');
+    }
     this.apresChangement(suivant);
   }
 
