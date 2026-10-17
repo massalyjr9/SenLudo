@@ -1,0 +1,27 @@
+{
+  "name": "ludo-senegal-serveur",
+  "version": "0.1.0",
+  "description": "Serveur de parties en ligne du Ludo sénégalais",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "moteur": "npm --prefix ../moteur run build",
+    "dev": "npm run moteur && tsx watch src/index.ts",
+    "build": "npm run moteur && tsc",
+    "start": "node dist/index.js",
+    "test": "npm run moteur && vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ludo-senegal-moteur": "file:../moteur",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "socket.io-client": "^4.8.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.9"
+  }
+}

@@ -1,0 +1,68 @@
+# ludo-senegal-serveur (SenLudo)
+
+Serveur de parties en ligne. Il réutilise le moteur (`../moteur`) : il tire les dés, valide chaque coup
+et diffuse le nouvel état à tous les joueurs du salon. L'application ne fait qu'afficher.
+
+## Commandes
+
+```bash
+npm install
+npm run dev        # serveur en développement sur le port 3000, relancé à chaque modification
+npm test           # tests du salon et tests d'intégration Socket.IO
+npm run build && npm start
+```
+
+Variables d'environnement :
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `PORT` | Port d'écoute | `3000` |
+| `ORIGINES` | Origines autorisées, séparées par des virgules (par exemple `capacitor://localhost,http://localhost`) | toutes |
+
+## Fonctionnement
+
+- Un joueur crée un salon (2, 3 ou 4 places) et reçoit un code de 5 caractères à partager.
+- Couleurs attribuées : à 2 joueurs, rouge et jaune (face à face) ; à 3, rouge, vert et jaune ; à 4, toutes.
+- L'hôte démarre la partie, avec ou sans bots pour les places vides.
+- Chaque joueur reçoit un jeton : après une coupure, il reprend sa place avec ce jeton.
+- Si le joueur dont c'est le tour est déconnecté, le bot joue à sa place après 5 secondes.
+- Un salon inactif depuis 2 heures est supprimé.
+
+## Messages Socket.IO
+
+Les types sont dans `ludo-senegal-moteur` (`src/protocole.ts`), partagés avec l'application.
+
+| Message | Sens | Contenu |
+|---|---|---|
+| `salon:creer` | app vers serveur | `{ nom, nombreJoueurs }`, réponse `{ ok, code, couleur, jeton }` |
+| `salon:rejoindre` | app vers serveur | `{ code, nom, jeton? }`, même réponse |
+| `salon:demarrer` | app vers serveur | `{ completerAvecBots }` (hôte uniquement) |
+| `salon:quitter` | app vers serveur | aucun |
+| `partie:lancer` | app vers serveur | aucun : le serveur tire la valeur |
+| `partie:jouer` | app vers serveur | `{ cle }`, clé du coup donnée par `cleCoup` |
+| `salon:maj` | serveur vers app | `InfoSalon` |
+| `partie:maj` | serveur vers app | `{ etat, action }`, l'action sert à animer le dé ou le pion |
+
+## Déploiement sur Render
+
+Le fichier `render.yaml` à la racine du dépôt décrit le service : image Docker construite avec
+`serveur/Dockerfile`, offre gratuite, région Francfort, redéploiement automatique à chaque push
+qui touche `moteur/` ou `serveur/`.
+
+1. Pousser le dépôt sur GitHub (ou GitLab).
+2. Sur render.com : **New > Blueprint**, choisir le dépôt, puis **Apply**.
+3. Attendre la fin du premier déploiement et noter l'adresse du service (par exemple
+   `https://senludo-serveur.onrender.com`). Ouvrir cette adresse dans un navigateur doit afficher `ok`.
+4. Si l'adresse est différente, la recopier dans `app/src/environments/environment.prod.ts`.
+
+Offre gratuite : le serveur s'endort après 15 minutes sans visite et met jusqu'à une minute à se réveiller
+(l'app affiche « Connexion au serveur… » pendant ce temps). Les salons sont gardés en mémoire :
+un redéploiement ou une mise en veille efface les parties en cours. Pour un jeu publié, passer à l'offre
+payante la plus petite évite la mise en veille.
+
+Tester l'image en local :
+
+```bash
+docker build -f serveur/Dockerfile -t senludo-serveur .
+docker run -p 10000:10000 -e PORT=10000 senludo-serveur
+```
