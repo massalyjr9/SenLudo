@@ -43,7 +43,7 @@
   border: 2px dashed var(--ludo-or);
   border-radius: 18px;
   background: rgb(255 201 60 / 10%);
-  color: var(--ludo-or);
+  color: var(--ludo-or-texte);
   font-size: 46px;
   letter-spacing: 0.18em;
   cursor: pointer;
@@ -74,7 +74,7 @@
     gap: 10px;
     padding: 8px 10px;
     border-radius: 14px;
-    background: rgb(0 0 0 / 18%);
+    background: var(--ludo-creux);
 
     &.vide { opacity: 0.6; }
   }
@@ -99,7 +99,7 @@
   font-weight: 800;
 }
 
-.hote { color: var(--ludo-or); font-size: 20px; }
+.hote { color: var(--ludo-or-texte); font-size: 20px; }
 
 .champ {
   --border-radius: 14px;
@@ -113,8 +113,8 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgb(232 71 59 / 20%);
-  color: #ffb4ab;
+  background: var(--ludo-erreur-fond);
+  color: var(--ludo-erreur);
   font-weight: 700;
   text-align: center;
 }

@@ -10,8 +10,8 @@
 ion-content.fond-jeu {
   --background: transparent;
   background:
-    repeating-linear-gradient(45deg, rgb(255 255 255 / 2.5%) 0 2px, transparent 2px 28px),
-    repeating-linear-gradient(-45deg, rgb(255 255 255 / 2.5%) 0 2px, transparent 2px 28px),
+    repeating-linear-gradient(45deg, var(--ludo-motif) 0 2px, transparent 2px 28px),
+    repeating-linear-gradient(-45deg, var(--ludo-motif) 0 2px, transparent 2px 28px),
     radial-gradient(120% 80% at 50% 0%, var(--ludo-fond-haut), var(--ludo-fond-bas));
   color: var(--ludo-texte);
 }
@@ -68,9 +68,11 @@ ion-content.fond-jeu {
   &.bleu { --fond: var(--ludo-bleu); --relief: var(--ludo-bleu-fonce); }
   &.rouge { --fond: var(--ludo-rouge); --relief: var(--ludo-rouge-fonce); }
   &.discret {
-    --fond: rgb(255 255 255 / 10%);
-    --relief: rgb(0 0 0 / 35%);
+    --fond: var(--ludo-discret);
+    --relief: var(--ludo-carte-bord);
     background: var(--fond);
+    color: var(--ludo-texte);
+    text-shadow: none;
     font-size: 17px;
     min-height: 50px;
   }
@@ -115,7 +117,7 @@ ion-content.fond-jeu {
     &.choisi {
       border-color: var(--ludo-or);
       background: rgb(255 201 60 / 14%);
-      color: var(--ludo-or);
+      color: var(--ludo-or-texte);
     }
   }
 }

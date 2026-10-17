@@ -51,7 +51,7 @@ interface Section {
       align-items: center;
       gap: 8px;
       margin: 0 0 6px;
-      color: var(--ludo-or);
+      color: var(--ludo-or-texte);
       font-size: 20px;
       font-weight: 800;
     }

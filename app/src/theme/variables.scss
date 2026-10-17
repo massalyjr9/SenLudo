@@ -20,15 +20,27 @@
   --ludo-cadre: #5a3a22;
   --ludo-surbrillance: #ffd23f;
 
-  // Interface
+  // Interface (thème sombre par défaut, le thème clair est plus bas)
+  color-scheme: dark;
   --ludo-fond-haut: #26346a;
   --ludo-fond-bas: #10173a;
+  --ludo-motif: rgb(255 255 255 / 2.5%);
   --ludo-carte: rgb(255 255 255 / 8%);
   --ludo-carte-bord: rgb(255 255 255 / 12%);
+  --ludo-creux: rgb(0 0 0 / 15%);
+  --ludo-discret: rgb(255 255 255 / 10%);
+  --ludo-piste: rgb(255 255 255 / 15%);
+  --ludo-voile: rgb(16 23 58 / 94%);
+  --ludo-fond-modal: rgb(5 8 25 / 70%);
   --ludo-texte: #fff6e0;
   --ludo-texte-doux: rgb(255 246 224 / 65%);
+  --ludo-contour: #fff;
+  --ludo-erreur: #ffb4ab;
+  --ludo-erreur-fond: rgb(232 71 59 / 20%);
   --ludo-or: #ffc93c;
   --ludo-or-fonce: #c78f0a;
+  // Or utilisé pour du texte : plus foncé en thème clair pour rester lisible.
+  --ludo-or-texte: var(--ludo-or);
 
   --ludo-police: 'Baloo 2', system-ui, sans-serif;
 
@@ -42,4 +54,25 @@
   --ion-color-primary-contrast-rgb: 255, 255, 255;
   --ion-color-primary-shade: #0d7239;
   --ion-color-primary-tint: #2fb36b;
+}
+
+// Thème clair : sable chaud et texte brun, mêmes couleurs de joueurs et même plateau.
+:root.theme-clair {
+  color-scheme: light;
+  --ludo-fond-haut: #fff8e8;
+  --ludo-fond-bas: #f0dcb4;
+  --ludo-motif: rgb(90 58 34 / 5%);
+  --ludo-carte: rgb(255 255 255 / 55%);
+  --ludo-carte-bord: rgb(90 58 34 / 16%);
+  --ludo-creux: rgb(90 58 34 / 7%);
+  --ludo-discret: rgb(90 58 34 / 10%);
+  --ludo-piste: rgb(90 58 34 / 14%);
+  --ludo-voile: rgb(255 249 236 / 96%);
+  --ludo-fond-modal: rgb(59 42 30 / 45%);
+  --ludo-texte: #3b2a1e;
+  --ludo-texte-doux: rgb(59 42 30 / 70%);
+  --ludo-contour: #3b2a1e;
+  --ludo-erreur: #b3261e;
+  --ludo-erreur-fond: rgb(232 71 59 / 14%);
+  --ludo-or-texte: #8f5b00;
 }

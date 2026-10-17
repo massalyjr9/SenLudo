@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { IonContent, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { bookOutline, globeOutline, hardwareChipOutline, people, play, refresh } from 'ionicons/icons';
+import { bookOutline, contrastOutline, globeOutline, hardwareChipOutline, moonOutline, people, play, refresh, sunnyOutline } from 'ionicons/icons';
 import { COULEURS, Couleur } from 'ludo-senegal-moteur';
 import { NOMS_COULEURS } from '../partie/libelles';
 import { PartieLocaleService } from '../partie/partie-locale.service';
 import { LogoComponent } from '../partage/logo.component';
+import { PreferenceTheme, ThemeService } from '../partage/theme.service';
 import { CONFIGURATION_PAR_DEFAUT, Configuration, ModeLocal, placesPour } from './configuration';
 
 const CLE_CONFIGURATION = 'ludo-senegal.configuration';
@@ -21,17 +22,23 @@ const CLE_CONFIGURATION = 'ludo-senegal.configuration';
 export class AccueilPage {
   private readonly partie = inject(PartieLocaleService);
   private readonly router = inject(Router);
+  readonly theme = inject(ThemeService);
 
   readonly couleurs = COULEURS;
   readonly noms = NOMS_COULEURS;
   readonly nombres = [2, 3, 4];
+  readonly themes: { valeur: PreferenceTheme; libelle: string; icone: string }[] = [
+    { valeur: 'SYSTEME', libelle: 'Auto', icone: 'contrast-outline' },
+    { valeur: 'CLAIR', libelle: 'Clair', icone: 'sunny-outline' },
+    { valeur: 'SOMBRE', libelle: 'Sombre', icone: 'moon-outline' },
+  ];
   readonly configuration = signal<Configuration>(lireConfiguration());
   readonly reprisePossible = signal(false);
 
   readonly contreOrdinateur = computed(() => this.configuration().mode === 'ORDINATEUR');
 
   constructor() {
-    addIcons({ bookOutline, globeOutline, hardwareChipOutline, people, play, refresh });
+    addIcons({ bookOutline, contrastOutline, globeOutline, hardwareChipOutline, moonOutline, people, play, refresh, sunnyOutline });
   }
 
   ionViewWillEnter() {

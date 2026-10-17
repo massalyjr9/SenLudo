@@ -106,7 +106,7 @@
   padding: 18px 16px calc(var(--ion-safe-area-bottom, 0px) + 18px);
   border-top: 2px solid var(--ludo-or);
   border-radius: 26px 26px 0 0;
-  background: rgb(16 23 58 / 96%);
+  background: var(--ludo-voile);
   box-shadow: 0 -12px 30px rgb(0 0 0 / 45%);
   animation: monter 200ms ease-out;
 }

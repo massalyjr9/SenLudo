@@ -34,8 +34,8 @@
  * https://ionicframework.com/docs/theming/dark-mode
  */
 
-/* Le jeu a son propre thème sombre, identique quel que soit le réglage du téléphone. */
-@import '@ionic/angular/css/palettes/dark.always.css';
+/* Palette sombre d'Ionic, activée par la classe ion-palette-dark posée par ThemeService. */
+@import '@ionic/angular/css/palettes/dark.class.css';
 
 @import '@fontsource/baloo-2/500.css';
 @import '@fontsource/baloo-2/700.css';

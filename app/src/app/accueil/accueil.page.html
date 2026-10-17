@@ -77,5 +77,22 @@
         <ion-icon name="book-outline" /> Règles du jeu
       </button>
     </div>
+
+    <section class="apparence">
+      <p class="etiquette">Apparence</p>
+      <div class="pastilles-choix" role="radiogroup" aria-label="Apparence">
+        @for (t of themes; track t.valeur) {
+          <button
+            type="button"
+            role="radio"
+            [class.choisi]="theme.preference() === t.valeur"
+            [attr.aria-checked]="theme.preference() === t.valeur"
+            (click)="theme.choisir(t.valeur)"
+          >
+            <ion-icon [name]="t.icone" /> {{ t.libelle }}
+          </button>
+        }
+      </div>
+    </section>
   </main>
 </ion-content>

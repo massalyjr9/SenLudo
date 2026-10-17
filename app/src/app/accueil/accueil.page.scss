@@ -18,7 +18,7 @@
     margin: 10px 0 0;
     font-size: 44px;
 
-    span { color: var(--ludo-or); }
+    span { color: var(--ludo-or-texte); }
   }
 
   p { margin: 0; font-size: 17px; }
@@ -45,7 +45,7 @@
   padding: 14px 8px;
   border: 2px solid var(--ludo-carte-bord);
   border-radius: 18px;
-  background: rgb(0 0 0 / 15%);
+  background: var(--ludo-creux);
   color: var(--ludo-texte-doux);
   font-family: var(--ludo-police);
   font-size: 17px;
@@ -61,7 +61,7 @@
     background: rgb(255 201 60 / 12%);
     color: var(--ludo-texte);
 
-    ion-icon { color: var(--ludo-or); }
+    ion-icon { color: var(--ludo-or-texte); }
   }
 }
 
@@ -94,7 +94,7 @@
   -webkit-tap-highlight-color: transparent;
 
   &.choisi {
-    border-color: #fff;
+    border-color: var(--ludo-contour);
     transform: scale(1.12);
   }
 }
@@ -111,4 +111,18 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.apparence {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 16px;
+  }
 }
