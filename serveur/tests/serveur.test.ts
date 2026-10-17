@@ -30,6 +30,14 @@ beforeEach(async () => {
   adresse = `http://localhost:${port}`;
 });
 
+/** Remplace le serveur par défaut par un serveur aux options données, pour un test précis. */
+async function redemarrer(options: Parameters<typeof creerServeur>[0]) {
+  await serveur.fermer();
+  serveur = creerServeur({ port: 0, delaiBot: 5, delaiAbsent: 20, ...options });
+  const port = await serveur.ecouter();
+  adresse = `http://localhost:${port}`;
+}
+
 afterEach(async () => {
   clients.splice(0).forEach((c) => c.disconnect());
   await serveur.fermer();
@@ -91,5 +99,51 @@ describe('Serveur de parties', () => {
     const salon = await majSalon;
     expect(salon.joueurs.find((j) => j.couleur === 'ROUGE')?.connecte).toBe(true);
     expect(salon.joueurs.find((j) => j.couleur === 'JAUNE')?.bot).toBe(true);
+  });
+});
+
+describe('Protections contre les abus', () => {
+  it('refuse de créer plus de salons que la limite', async () => {
+    await redemarrer({ maxSalons: 1 });
+    const un = client();
+    const deux = client();
+    const premier = (await un.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 })) as ReponseEntree;
+    expect(premier.ok).toBe(true);
+    const second = (await deux.emitWithAck(MESSAGES.creer, { nom: 'Bintou', nombreJoueurs: 2 })) as ReponseEntree;
+    expect(second.ok).toBe(false);
+  });
+
+  it('un même socket ne laisse pas de salon derrière lui en en créant un autre', async () => {
+    await redemarrer({ maxSalons: 50 });
+    const socket = client();
+    await socket.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 });
+    await socket.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 });
+    expect(serveur.salons.size).toBe(1);
+  });
+
+  it('régule le débit d’actions d’un même socket', async () => {
+    await redemarrer({ maxActions: 3, fenetreActions: 60_000 });
+    const socket = client();
+    const reponses: boolean[] = [];
+    for (let i = 0; i < 5; i++) {
+      const r = (await socket.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 })) as ReponseEntree;
+      reponses.push(r.ok);
+    }
+    expect(reponses.filter((ok) => !ok).length).toBeGreaterThan(0);
+  });
+
+  it('donne le même message pour un code inconnu et un salon déjà commencé', async () => {
+    const hote = client();
+    const creation = (await hote.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 })) as ReponseEntree;
+    if (!creation.ok) throw new Error(creation.erreur);
+    await hote.emitWithAck(MESSAGES.demarrer, { completerAvecBots: true });
+
+    const intrus = client();
+    const inconnu = (await intrus.emitWithAck(MESSAGES.rejoindre, { code: 'ZZZZZ', nom: 'Moussa' })) as ReponseEntree;
+    const commence = (await intrus.emitWithAck(MESSAGES.rejoindre, { code: creation.code, nom: 'Moussa' })) as ReponseEntree;
+    expect(inconnu.ok).toBe(false);
+    expect(commence.ok).toBe(false);
+    expect(inconnu.ok || commence.ok).toBe(false);
+    if (!inconnu.ok && !commence.ok) expect(inconnu.erreur).toBe(commence.erreur);
   });
 });

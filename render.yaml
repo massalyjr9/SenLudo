@@ -10,6 +10,14 @@ services:
     dockerContext: .
     healthCheckPath: /
     autoDeploy: true
+    envVars:
+      # Origines autorisées (CORS) : l'app native sur iOS et Android.
+      # Ajouter l'adresse d'une version web du jeu si elle existe un jour.
+      - key: ORIGINES
+        value: capacitor://localhost,https://localhost
+      # Plafond de salons gardés en mémoire (protection contre la saturation).
+      - key: MAX_SALONS
+        value: "500"
     # Ne redéployer que si le moteur ou le serveur changent (pas pour l'app).
     buildFilter:
       paths:

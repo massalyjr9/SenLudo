@@ -17,7 +17,22 @@ Variables d'environnement :
 | Variable | Rôle | Défaut |
 |---|---|---|
 | `PORT` | Port d'écoute | `3000` |
-| `ORIGINES` | Origines autorisées, séparées par des virgules (par exemple `capacitor://localhost,http://localhost`) | toutes |
+| `ORIGINES` | Origines autorisées (CORS), séparées par des virgules | l'app native et le développement local |
+| `MAX_SALONS` | Nombre maximum de salons gardés en mémoire | `500` |
+
+## Sécurité
+
+Le moteur est l'arbitre : le serveur tire les dés et revalide chaque coup, donc un client ne peut
+ni forcer un résultat ni jouer à la place d'un autre. En plus, le serveur se protège des abus :
+
+- **CORS fermé** : seules les origines de l'app (et le développement local) peuvent se connecter depuis un navigateur.
+- **Plafond de salons** (`MAX_SALONS`) : au-delà, la création est refusée, pour ne pas saturer la mémoire.
+- **Régulation du débit** : un même client ne peut pas enchaîner plus de 40 actions par tranche de 10 secondes.
+- **Messages bornés** : les messages Socket.IO sont limités à 4 Ko, la clé d'un coup à 64 caractères.
+- **Pas de fuite d'information** : un code inconnu et un salon déjà commencé donnent le même message.
+- **Salons éphémères** : un salon jamais démarré est supprimé après 10 minutes d'inactivité, un salon en cours après 2 heures.
+
+Un même socket ne garde qu'une place à la fois : créer ou rejoindre un salon libère le précédent.
 
 ## Fonctionnement
 

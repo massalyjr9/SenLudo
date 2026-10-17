@@ -109,7 +109,7 @@ SenLudo/
 Il note chaque coup : gagner, capturer ou écraser, arriver au centre, sortir, libérer, rentrer dans sa maison, mettre à l'abri un pion menacé, former un blocage, avancer. Il évite de finir à 1 à 6 cases devant un adversaire ou sur une case de départ adverse. Il bat un joueur au hasard dans plus de 70 % des parties (test).
 
 ### Serveur
-Salons à code de 5 caractères, 2 à 4 places (à 2 : rouge contre jaune). L'hôte démarre, avec ou sans bots. Jeton de reconnexion par joueur. Un joueur déconnecté est remplacé par le bot après 5 s quand c'est son tour.
+Salons à code de 5 caractères, 2 à 4 places (à 2 : rouge contre jaune). L'hôte démarre, avec ou sans bots. Jeton de reconnexion par joueur. Un joueur déconnecté est remplacé par le bot après 5 s quand c'est son tour. Protections contre les abus : CORS fermé, plafond de salons (MAX_SALONS), régulation du débit, messages bornés, messages d'erreur neutres. Détail dans serveur/README.md, section Sécurité.
 
 ## 8. Tests
 
