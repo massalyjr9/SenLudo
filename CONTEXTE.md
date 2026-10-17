@@ -13,7 +13,9 @@ Ce document donne tout le contexte nécessaire pour reprendre le projet sans his
   - serveur en ligne Node + Socket.IO qui réutilise le moteur (14 tests) ;
   - interface refaite : thème de jeu sombre, accueil simplifié, cartes joueurs, écran des règles ;
   - projet Android généré (`app/android/`), icône et écran de démarrage en place, orientation portrait ;
-  - reste à faire : premier essai sur téléphone, projet iOS, déploiement du serveur, publication.
+  - projet iOS généré (`app/ios/`), mêmes icônes, portrait ;
+  - serveur déployé sur Render : https://senludo-serveur.onrender.com (fichier `render.yaml`) ;
+  - reste à faire : essais sur téléphones, politique de confidentialité, publication.
 
 ## 2. Consignes de travail (à respecter)
 

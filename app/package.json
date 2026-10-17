@@ -12,7 +12,8 @@
     "prestart": "npm run moteur",
     "prebuild": "npm run moteur",
     "android": "npm run build && npx cap sync android && npx cap open android",
-    "icones": "npx @capacitor/assets@3 generate --android --iconBackgroundColor \"#fff9ec\" --iconBackgroundColorDark \"#fff9ec\" --splashBackgroundColor \"#10173a\" --splashBackgroundColorDark \"#10173a\""
+    "icones": "npx @capacitor/assets@3 generate --android --ios --iconBackgroundColor \"#fff9ec\" --iconBackgroundColorDark \"#fff9ec\" --splashBackgroundColor \"#10173a\" --splashBackgroundColorDark \"#10173a\"",
+    "ios": "npm run build && npx cap sync ios && npx cap open ios"
   },
   "private": true,
   "dependencies": {
@@ -26,6 +27,7 @@
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.5.3",
     "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "^8.5.3",
     "@capacitor/keyboard": "8.0.6",
     "@capacitor/status-bar": "8.0.4",
     "@fontsource/baloo-2": "^5.3.0",

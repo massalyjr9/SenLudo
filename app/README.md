@@ -44,12 +44,31 @@ Le jeu en ligne a besoin du serveur déployé en https, avec son adresse dans `s
 
 ## iOS
 
+Le projet natif est dans `ios/` (Swift Package Manager, pas de CocoaPods). Icônes et écran de démarrage
+générés par `npm run icones`, comme pour Android. Portrait uniquement.
+
+### Préparer Xcode (une seule fois)
 ```bash
-npm run build
-npx cap add ios          # une seule fois, demande Xcode
-npx cap sync ios
-npx cap open ios
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ```
+Puis, dans Xcode > Settings > Components, installer la plateforme **iOS** (plusieurs Go).
+
+### Essayer sur son iPhone
+1. `npm run ios` : compile l'app, la copie dans `ios/` et ouvre Xcode.
+2. Cible **App** > onglet **Signing & Capabilities** : cocher « Automatically manage signing »
+   et choisir son identifiant Apple dans **Team** (un compte gratuit suffit pour essayer).
+3. Brancher l'iPhone, le choisir en haut de Xcode, cliquer sur ▶.
+4. Sur l'iPhone : Réglages > Confidentialité et sécurité > **Mode développeur** (redémarrage demandé),
+   puis Réglages > Général > VPN et gestion de l'appareil > faire confiance au développeur.
+
+Avec un compte gratuit, l'app doit être réinstallée depuis Xcode tous les 7 jours.
+
+### Version publiable (App Store)
+1. Adhérer à l'Apple Developer Program (payant, à l'année).
+2. Sur App Store Connect, créer l'app avec l'identifiant `com.senludo.app`.
+3. Dans Xcode, augmenter **Version** (par exemple 1.0.1) ou **Build** (+1 à chaque envoi).
+4. Choisir « Any iOS Device », puis Product > **Archive**, puis **Distribute App** > App Store Connect.
+5. Tester avec TestFlight, puis soumettre à la relecture d'Apple.
 
 Le nom affiché (`SenLudo`) et l'identifiant `com.senludo.app` sont dans `capacitor.config.ts`. L'identifiant ne pourra plus changer une fois l'app publiée sur les stores.
 
