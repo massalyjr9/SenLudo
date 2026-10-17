@@ -1,0 +1,266 @@
+import {
+  MAX_SIX,
+  PIONS_PAR_JOUEUR,
+  caseDepart,
+  casePrecedenteIntrus,
+  casesSuivantes,
+  cleCase,
+  cleePosition,
+} from './plateau.js';
+import type { Coup, Couleur, EtatPartie, Pion, Position } from './types.js';
+
+// ---------------------------------------------------------------------------
+// Création et lecture de l'état
+// ---------------------------------------------------------------------------
+
+export function creerPartie(joueurs: Couleur[]): EtatPartie {
+  if (joueurs.length < 2 || joueurs.length > 4) {
+    throw new Error('Une partie se joue de 2 à 4 joueurs');
+  }
+  if (new Set(joueurs).size !== joueurs.length) {
+    throw new Error('Chaque couleur ne peut être prise qu’une fois');
+  }
+  const pions: Pion[] = joueurs.flatMap((couleur) =>
+    Array.from({ length: PIONS_PAR_JOUEUR }, (_, i) => ({
+      id: `${couleur}-${i}`,
+      couleur,
+      position: { type: 'BASE' } as Position,
+    })),
+  );
+  return {
+    joueurs: [...joueurs],
+    pions,
+    tour: 0,
+    phase: 'LANCER',
+    des: [],
+    gagnant: null,
+    evenement: null,
+  };
+}
+
+export function joueurActif(etat: EtatPartie): Couleur {
+  return etat.joueurs[etat.tour];
+}
+
+/** Pions d'une autre couleur que `couleur` posés sur la même case que `position`. */
+function adversairesSur(etat: EtatPartie, position: Position, couleur: Couleur): Pion[] {
+  const cle = cleCase(position);
+  if (cle === null) return [];
+  return etat.pions.filter((p) => p.couleur !== couleur && cleCase(p.position) === cle);
+}
+
+function estIntrus(pion: Pion): boolean {
+  return pion.position.type === 'MAISON' && pion.position.couleur !== pion.couleur;
+}
+
+function compter(valeurs: number[], valeur: number): number {
+  return valeurs.filter((v) => v === valeur).length;
+}
+
+// ---------------------------------------------------------------------------
+// Dé
+// ---------------------------------------------------------------------------
+
+function passerLaMain(etat: EtatPartie): EtatPartie {
+  return { ...etat, tour: (etat.tour + 1) % etat.joueurs.length, phase: 'LANCER', des: [] };
+}
+
+export function lancerDe(etat: EtatPartie, valeur: number): EtatPartie {
+  if (etat.phase !== 'LANCER') throw new Error('Ce n’est pas le moment de lancer le dé');
+  if (!Number.isInteger(valeur) || valeur < 1 || valeur > 6) throw new Error('Valeur de dé invalide');
+
+  const des = [...etat.des, valeur];
+  const couleur = joueurActif(etat);
+
+  if (valeur === 6) {
+    if (des.length === MAX_SIX) {
+      return passerLaMain({ ...etat, des, evenement: { type: 'SIX_PERDUS', couleur } });
+    }
+    return { ...etat, des, evenement: null };
+  }
+
+  const suivant: EtatPartie = { ...etat, des, phase: 'JOUER', evenement: null };
+  if (coupsPossibles(suivant).length === 0) {
+    return passerLaMain({ ...suivant, evenement: { type: 'DES_PERDUS', couleur } });
+  }
+  return suivant;
+}
+
+export function lancerDeAleatoire(etat: EtatPartie, aleatoire: () => number = Math.random): EtatPartie {
+  return lancerDe(etat, 1 + Math.floor(aleatoire() * 6));
+}
+
+// ---------------------------------------------------------------------------
+// Coups possibles
+// ---------------------------------------------------------------------------
+
+interface Trajet {
+  chemin: Position[];
+  captures: string[];
+}
+
+/**
+ * Tous les trajets d'exactement `valeur` cases pour un pion sur la piste ou dans sa maison.
+ * Un trajet est abandonné dès qu'il rencontre un blocage adverse.
+ * On n'entre dans une maison adverse que pour finir sur un pion adverse.
+ */
+function trajetsAvancer(etat: EtatPartie, pion: Pion, valeur: number): Trajet[] {
+  const trajets: Trajet[] = [];
+  const explorer = (position: Position, chemin: Position[]) => {
+    const restant = valeur - chemin.length;
+    for (const suivante of casesSuivantes(position, pion.couleur)) {
+      const nouveauChemin = [...chemin, suivante];
+      if (suivante.type === 'ARRIVE') {
+        if (restant === 1) trajets.push({ chemin: nouveauChemin, captures: [] });
+        continue;
+      }
+      const adversaires = adversairesSur(etat, suivante, pion.couleur);
+      if (adversaires.length >= 2) continue;
+      if (restant === 1) {
+        const maisonAdverse = suivante.type === 'MAISON' && suivante.couleur !== pion.couleur;
+        if (maisonAdverse && adversaires.length === 0) continue;
+        trajets.push({ chemin: nouveauChemin, captures: adversaires.map((p) => p.id) });
+      } else {
+        explorer(suivante, nouveauChemin);
+      }
+    }
+  };
+  explorer(pion.position, []);
+  return trajets;
+}
+
+function coupsDuPion(etat: EtatPartie, pion: Pion): Coup[] {
+  const valeurs = [...new Set(etat.des)];
+  const nombreDeSix = compter(etat.des, 6);
+  const coups: Coup[] = [];
+  const position = pion.position;
+
+  switch (position.type) {
+    case 'ARRIVE':
+      return coups;
+
+    case 'BASE': {
+      if (nombreDeSix === 0) return coups;
+      const destination: Position = { type: 'PISTE', case: caseDepart(pion.couleur) };
+      const adversaires = adversairesSur(etat, destination, pion.couleur);
+      if (adversaires.length < 2) {
+        coups.push({ type: 'SORTIR', pionId: pion.id, des: [6], destination, captures: adversaires.map((p) => p.id) });
+      }
+      return coups;
+    }
+
+    case 'PRISONNIER':
+      if (nombreDeSix > 0) {
+        coups.push({ type: 'LIBERER', pionId: pion.id, des: [6], destination: { type: 'BASE' }, captures: [] });
+      }
+      return coups;
+
+    case 'MAISON':
+      if (estIntrus(pion)) {
+        if (nombreDeSix === 0) return coups;
+        const destination = casePrecedenteIntrus(position);
+        const adversaires = adversairesSur(etat, destination, pion.couleur);
+        if (adversaires.length < 2) {
+          coups.push({ type: 'RECULER', pionId: pion.id, des: [6], destination, captures: adversaires.map((p) => p.id) });
+        }
+        return coups;
+      }
+      break;
+
+    case 'PISTE':
+      break;
+  }
+
+  for (const valeur of valeurs) {
+    for (const trajet of trajetsAvancer(etat, pion, valeur)) {
+      coups.push({
+        type: 'AVANCER',
+        pionId: pion.id,
+        des: [valeur],
+        destination: trajet.chemin[trajet.chemin.length - 1],
+        captures: trajet.captures,
+      });
+    }
+  }
+
+  for (const suivante of casesSuivantes(position, pion.couleur)) {
+    const blocage = adversairesSur(etat, suivante, pion.couleur);
+    if (blocage.length >= 2 && nombreDeSix >= blocage.length) {
+      coups.push({
+        type: 'ECRASER',
+        pionId: pion.id,
+        des: blocage.map(() => 6),
+        destination: suivante,
+        captures: blocage.map((p) => p.id),
+      });
+    }
+  }
+
+  return coups;
+}
+
+export function coupsPossibles(etat: EtatPartie): Coup[] {
+  if (etat.phase !== 'JOUER') return [];
+  const couleur = joueurActif(etat);
+  return etat.pions.filter((p) => p.couleur === couleur).flatMap((p) => coupsDuPion(etat, p));
+}
+
+export function cleCoup(coup: Coup): string {
+  return `${coup.type}|${coup.pionId}|${coup.des.join(',')}|${cleePosition(coup.destination)}`;
+}
+
+/**
+ * Suite des positions traversées par le pion pendant un coup, destination comprise.
+ * Sert à animer le déplacement case par case.
+ */
+export function cheminCoup(etat: EtatPartie, coup: Coup): Position[] {
+  if (coup.type !== 'AVANCER') return [coup.destination];
+  const pion = etat.pions.find((p) => p.id === coup.pionId);
+  if (!pion) return [coup.destination];
+  const cible = cleePosition(coup.destination);
+  const trajet = trajetsAvancer(etat, pion, coup.des[0]).find(
+    (t) => cleePosition(t.chemin[t.chemin.length - 1]) === cible,
+  );
+  return trajet ? trajet.chemin : [coup.destination];
+}
+
+// ---------------------------------------------------------------------------
+// Jouer un coup
+// ---------------------------------------------------------------------------
+
+function retirerDes(des: number[], aRetirer: number[]): number[] {
+  const restant = [...des];
+  for (const valeur of aRetirer) {
+    const index = restant.indexOf(valeur);
+    if (index >= 0) restant.splice(index, 1);
+  }
+  return restant;
+}
+
+export function jouer(etat: EtatPartie, coup: Coup): EtatPartie {
+  const cle = cleCoup(coup);
+  const autorise = coupsPossibles(etat).find((c) => cleCoup(c) === cle);
+  if (!autorise) throw new Error('Coup interdit');
+
+  const couleur = joueurActif(etat);
+  const idsCaptures = new Set(autorise.captures);
+  const pions = etat.pions.map((p): Pion => {
+    if (p.id === autorise.pionId) return { ...p, position: autorise.destination };
+    if (idsCaptures.has(p.id)) return { ...p, position: { type: 'PRISONNIER', chez: couleur } };
+    return p;
+  });
+
+  const des = retirerDes(etat.des, autorise.des);
+  const apres: EtatPartie = { ...etat, pions, des, evenement: null };
+
+  const victoire = pions.filter((p) => p.couleur === couleur).every((p) => p.position.type === 'ARRIVE');
+  if (victoire) {
+    return { ...apres, phase: 'TERMINEE', des: [], gagnant: couleur, evenement: { type: 'VICTOIRE', couleur } };
+  }
+
+  if (des.length === 0) return passerLaMain(apres);
+  if (coupsPossibles(apres).length === 0) {
+    return passerLaMain({ ...apres, evenement: { type: 'DES_PERDUS', couleur } });
+  }
+  return apres;
+}
