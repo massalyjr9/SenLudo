@@ -85,14 +85,55 @@ export function noterCoup(etat: EtatPartie, coup: Coup): number {
   return note;
 }
 
+/**
+ * Force du bot. Facile et Normal jouent une partie de leurs coups au hasard ;
+ * Difficile ne joue jamais au hasard et prévoit tous les dés de son tour.
+ */
+export type NiveauBot = 'FACILE' | 'NORMAL' | 'DIFFICILE';
+
+export const NIVEAUX_BOT: readonly NiveauBot[] = ['FACILE', 'NORMAL', 'DIFFICILE'];
+
+/** Part des coups joués au hasard à chaque niveau. */
+const PART_HASARD: Record<NiveauBot, number> = { FACILE: 0.6, NORMAL: 0.25, DIFFICILE: 0 };
+
+/** Coups joués d'affilée au plus quand le bot difficile prévoit son tour. */
+const PROFONDEUR_DIFFICILE = 3;
+
+/**
+ * Meilleure somme de notes que le joueur peut obtenir avec les dés qu'il lui reste à jouer ce tour-ci.
+ * Le bot normal choisit coup par coup ; celui-ci voit par exemple qu'avec 6 puis 1,
+ * sortir un pion puis le pousser vaut mieux que l'inverse.
+ */
+function meilleureSuite(etat: EtatPartie, couleur: Couleur, profondeur: number): number {
+  if (etat.phase !== 'JOUER' || joueurActif(etat) !== couleur || profondeur === 0) return 0;
+  let meilleure = -Infinity;
+  for (const coup of coupsPossibles(etat)) {
+    meilleure = Math.max(meilleure, noterCoupDifficile(etat, coup, profondeur));
+  }
+  return meilleure;
+}
+
+/** Note du bot difficile : la note du coup, plus celle de la meilleure suite possible ce tour-ci. */
+export function noterCoupDifficile(etat: EtatPartie, coup: Coup, profondeur = PROFONDEUR_DIFFICILE): number {
+  const couleur = joueurActif(etat);
+  return noterCoup(etat, coup) + meilleureSuite(jouer(etat, coup), couleur, profondeur - 1);
+}
+
 /** Coup choisi par le bot pour le joueur actif, ou null s'il n'y a rien à jouer. */
-export function choisirCoupBot(etat: EtatPartie, aleatoire: () => number = Math.random): Coup | null {
+export function choisirCoupBot(
+  etat: EtatPartie,
+  aleatoire: () => number = Math.random,
+  niveau: NiveauBot = 'DIFFICILE',
+): Coup | null {
   const coups = coupsPossibles(etat);
   if (coups.length === 0) return null;
+  if (PART_HASARD[niveau] > 0 && aleatoire() < PART_HASARD[niveau]) return coups[Math.floor(aleatoire() * coups.length)];
+
+  const noter = niveau === 'DIFFICILE' ? (e: EtatPartie, c: Coup) => noterCoupDifficile(e, c) : noterCoup;
   let meilleurs: Coup[] = [];
   let meilleureNote = -Infinity;
   for (const coup of coups) {
-    const note = noterCoup(etat, coup);
+    const note = noter(etat, coup);
     if (note > meilleureNote) {
       meilleureNote = note;
       meilleurs = [coup];
