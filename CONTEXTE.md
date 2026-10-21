@@ -146,7 +146,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 
 - Salons à code de 5 caractères, 2 à 4 places (à 2 : rouge contre jaune). L'hôte démarre, avec ou sans bots pour compléter.
 - Le serveur lance le dé et valide chaque coup avec le moteur.
-- Délais : 5 s pour lancer, 10 s pour choisir un coup ; passé ce délai, le serveur joue à la place du joueur. Après 3 tours d'affilée joués à sa place, le joueur est exclu et un bot le remplace. Un joueur qui quitte ne peut pas revenir.
+- Délais : 10 s pour lancer, 15 s pour choisir un coup ; passé ce délai, le serveur joue à la place du joueur. Chaque tour où le serveur a dû jouer à sa place lui coûte une chance (cumulées sur la partie) ; après 4 chances perdues, il est disqualifié : ses pions quittent le plateau et il est classé dernier. Quitter pendant la partie disqualifie tout de suite. Un joueur disqualifié ne peut pas revenir. La partie continue jusqu'au classement complet, et s'arrête dès qu'aucun humain n'est plus en course.
 - Jeton de reconnexion par joueur. Salons supprimés après 2 h (10 min s'ils n'ont pas démarré).
 - Sécurité : CORS fermé en production, plafond de 500 salons, limite de 40 actions par 10 s, messages bornés, messages d'erreur neutres. Détail dans `serveur/README.md`.
 - Render en offre gratuite : le serveur s'endort, son réveil peut prendre jusqu'à une minute (l'app attend 75 s et affiche un message).

@@ -81,6 +81,20 @@
             <ion-icon name="trophy" />
           </div>
           <h2 class="titre-jeu">{{ partie().nomDe(etat.gagnant) }} a gagné !</h2>
+          @if (classement().length > 2 || etat.disqualifies.length > 0) {
+            <ol class="classement">
+              @for (ligne of classement(); track ligne.couleur) {
+                <li [class]="'c-' + ligne.couleur" [class.disqualifie]="ligne.disqualifie">
+                  <span class="rang">{{ ligne.rang }}</span>
+                  <span class="pastille"></span>
+                  <span class="nom">{{ ligne.nom }}</span>
+                  @if (ligne.disqualifie) {
+                    <span class="mention">disqualifié</span>
+                  }
+                </li>
+              }
+            </ol>
+          }
           <button type="button" class="bouton-jeu large" (click)="rejouer()">
             <ion-icon name="refresh" /> Rejouer
           </button>

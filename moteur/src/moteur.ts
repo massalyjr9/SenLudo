@@ -6,6 +6,7 @@ import {
   casesSuivantes,
   cleCase,
   cleePosition,
+  progression,
 } from './plateau.js';
 import type { Coup, Couleur, EtatPartie, Pion, Position } from './types.js';
 
@@ -34,12 +35,24 @@ export function creerPartie(joueurs: Couleur[]): EtatPartie {
     phase: 'LANCER',
     des: [],
     gagnant: null,
+    classement: [],
+    disqualifies: [],
     evenement: null,
   };
 }
 
 export function joueurActif(etat: EtatPartie): Couleur {
   return etat.joueurs[etat.tour];
+}
+
+/** Joueurs encore en course : ni arrivés, ni disqualifiés. */
+export function joueursEnCourse(etat: EtatPartie): Couleur[] {
+  return etat.joueurs.filter((c) => !etat.classement.includes(c) && !etat.disqualifies.includes(c));
+}
+
+/** Classement complet : ordre d'arrivée, puis les disqualifiés, le dernier disqualifié avant le premier. */
+export function classementFinal(etat: EtatPartie): Couleur[] {
+  return [...etat.classement, ...joueursEnCourse(etat), ...[...etat.disqualifies].reverse()];
 }
 
 /** Pions d'une autre couleur que `couleur` posés sur la même case que `position`. */
@@ -61,8 +74,54 @@ function compter(valeurs: number[], valeur: number): number {
 // Dé
 // ---------------------------------------------------------------------------
 
+/** Donne le dé au joueur suivant encore en course. */
 function passerLaMain(etat: EtatPartie): EtatPartie {
-  return { ...etat, tour: (etat.tour + 1) % etat.joueurs.length, phase: 'LANCER', des: [] };
+  const enCourse = joueursEnCourse(etat);
+  let tour = etat.tour;
+  do {
+    tour = (tour + 1) % etat.joueurs.length;
+  } while (!enCourse.includes(etat.joueurs[tour]) && tour !== etat.tour);
+  return { ...etat, tour, phase: 'LANCER', des: [] };
+}
+
+/** La partie s'arrête quand il ne reste qu'un joueur en course : il prend la place suivante. */
+function continuerOuTerminer(etat: EtatPartie): EtatPartie {
+  const enCourse = joueursEnCourse(etat);
+  if (enCourse.length > 1) return passerLaMain(etat);
+  const classement = [...etat.classement, ...enCourse];
+  return { ...etat, classement, gagnant: etat.gagnant ?? classement[0] ?? null, phase: 'TERMINEE', des: [] };
+}
+
+/**
+ * Retire un joueur de la partie : ses pions quittent le plateau et les pions qu'il retenait
+ * prisonniers rentrent dans leur base. Il sera classé après tous les autres.
+ */
+export function disqualifier(etat: EtatPartie, couleur: Couleur): EtatPartie {
+  if (etat.phase === 'TERMINEE' || !joueursEnCourse(etat).includes(couleur)) return etat;
+  const pions = etat.pions
+    .filter((p) => p.couleur !== couleur)
+    .map((p): Pion => (p.position.type === 'PRISONNIER' && p.position.chez === couleur ? { ...p, position: { type: 'BASE' } } : p));
+  const apres: EtatPartie = {
+    ...etat,
+    pions,
+    disqualifies: [...etat.disqualifies, couleur],
+    evenement: { type: 'DISQUALIFIE', couleur },
+  };
+  if (joueursEnCourse(apres).length <= 1) return continuerOuTerminer(apres);
+  return joueurActif(etat) === couleur ? passerLaMain(apres) : apres;
+}
+
+/**
+ * Arrête la partie avant son terme (plus aucun humain en course) : les joueurs restants
+ * sont classés selon le chemin parcouru par leurs pions.
+ */
+export function terminerPartie(etat: EtatPartie): EtatPartie {
+  if (etat.phase === 'TERMINEE') return etat;
+  const parcouru = (couleur: Couleur) =>
+    etat.pions.filter((p) => p.couleur === couleur).reduce((total, p) => total + progression(p), 0);
+  const restants = joueursEnCourse(etat).sort((a, b) => parcouru(b) - parcouru(a));
+  const classement = [...etat.classement, ...restants];
+  return { ...etat, classement, gagnant: etat.gagnant ?? classement[0] ?? null, phase: 'TERMINEE', des: [], evenement: null };
 }
 
 export function lancerDe(etat: EtatPartie, valeur: number): EtatPartie {
@@ -269,9 +328,15 @@ export function jouer(etat: EtatPartie, coup: Coup): EtatPartie {
   const des = retirerDes(etat.des, autorise.des);
   const apres: EtatPartie = { ...etat, pions, des, evenement: null };
 
-  const victoire = pions.filter((p) => p.couleur === couleur).every((p) => p.position.type === 'ARRIVE');
-  if (victoire) {
-    return { ...apres, phase: 'TERMINEE', des: [], gagnant: couleur, evenement: { type: 'VICTOIRE', couleur } };
+  const fini = pions.filter((p) => p.couleur === couleur).every((p) => p.position.type === 'ARRIVE');
+  if (fini) {
+    const premier = etat.classement.length === 0;
+    return continuerOuTerminer({
+      ...apres,
+      classement: [...etat.classement, couleur],
+      gagnant: etat.gagnant ?? couleur,
+      evenement: { type: premier ? 'VICTOIRE' : 'CLASSE', couleur },
+    });
   }
 
   if (des.length === 0) return passerLaMain(apres);

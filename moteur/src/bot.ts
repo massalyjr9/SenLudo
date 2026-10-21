@@ -1,6 +1,6 @@
-import { TAILLE_PISTE, caseDepart, cleCase } from './plateau.js';
+import { TAILLE_PISTE, caseDepart, cleCase, progression } from './plateau.js';
 import { coupsPossibles, jouer, joueurActif } from './moteur.js';
-import type { Coup, Couleur, EtatPartie, Pion, Position } from './types.js';
+import type { Coup, Couleur, EtatPartie, Position } from './types.js';
 
 /** Poids des priorités du bot, du plus important au moins important. */
 export const POIDS_BOT = {
@@ -15,21 +15,6 @@ export const POIDS_BOT = {
   blocage: 100,
   progression: 1,
 } as const;
-
-/** Nombre de cases déjà parcourues par un pion depuis sa case de départ. */
-function progression(pion: Pion): number {
-  const position = pion.position;
-  switch (position.type) {
-    case 'PISTE':
-      return (position.case - caseDepart(pion.couleur) + TAILLE_PISTE) % TAILLE_PISTE;
-    case 'MAISON':
-      return position.couleur === pion.couleur ? 50 + position.pas : 0;
-    case 'ARRIVE':
-      return 56;
-    default:
-      return 0;
-  }
-}
 
 /**
  * Vrai si un pion adverse peut atteindre cette case de la piste au prochain tour
@@ -57,7 +42,7 @@ export function noterCoup(etat: EtatPartie, coup: Coup): number {
   const pionApres = apres.pions.find((p) => p.id === coup.pionId)!;
   let note = 0;
 
-  if (apres.gagnant === couleur) note += POIDS_BOT.victoire;
+  if (apres.classement.includes(couleur)) note += POIDS_BOT.victoire;
   note += coup.captures.length * POIDS_BOT.capture;
   if (coup.destination.type === 'ARRIVE') note += POIDS_BOT.arrivee;
   if (coup.type === 'SORTIR') note += POIDS_BOT.sortie;

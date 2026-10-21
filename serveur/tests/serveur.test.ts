@@ -122,12 +122,12 @@ describe('Délais et départs', () => {
     expect(debut.delai).toEqual({ restant: 5000, total: 5000 });
   });
 
-  it('retire le joueur qui ne joue pas pendant trois tours, sans retour possible', async () => {
+  it('disqualifie le joueur qui laisse passer quatre tours, sans retour possible', async () => {
     const { hote, invite, creation } = await partieADeux();
     const exclusionHote = attendre<AvisExclusion>(hote, MESSAGES.exclu);
     const exclusionInvite = attendre<AvisExclusion>(invite, MESSAGES.exclu);
     const avis = await Promise.race([exclusionHote, exclusionInvite]);
-    expect(avis.message).toContain('3 tours');
+    expect(avis.message).toContain('4 tours');
 
     const exclu = (await Promise.race([exclusionHote.then(() => hote), exclusionInvite.then(() => invite)])) === hote;
     const jeton = exclu ? creation.jeton : undefined;

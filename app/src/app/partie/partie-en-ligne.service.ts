@@ -37,7 +37,7 @@ export class PartieEnLigneService extends ControleurPartie {
   readonly connecte = signal(false);
   /** Heure locale (ms) à laquelle le serveur jouera à la place du joueur actif, et durée du délai. */
   readonly delai = signal<{ echeance: number; total: number } | null>(null);
-  /** Message reçu quand le serveur nous a retiré de la partie pour inactivité. */
+  /** Message reçu quand le serveur nous a disqualifiés pour inactivité. */
   readonly exclusion = signal<string | null>(null);
   readonly couleursLocales = computed(() => {
     const couleur = this.maCouleur();
@@ -163,6 +163,8 @@ export class PartieEnLigneService extends ControleurPartie {
           nom: j.nom,
           type: j.bot ? 'BOT' : 'DISTANT',
           connecte: j.connecte,
+          chancesPerdues: j.chancesPerdues,
+          disqualifie: j.disqualifie,
         })),
       );
     });

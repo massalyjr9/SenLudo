@@ -3,10 +3,11 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { AlertController, IonContent, IonIcon, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowBack, bookOutline, exitOutline, home, refresh, trophy } from 'ionicons/icons';
-import { Coup, coupsPossibles } from 'ludo-senegal-moteur';
+import { Coup, classementFinal, coupsPossibles } from 'ludo-senegal-moteur';
 import { CarteJoueurComponent } from './carte-joueur.component';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
 import { Coin, coinEcran, rotationPour } from './geometrie';
+import { rangTexte } from './libelles';
 import { PartieEnLigneService } from './partie-en-ligne.service';
 import { PartieLocaleService } from './partie-locale.service';
 import { PlateauComponent } from './plateau.component';
@@ -99,6 +100,18 @@ export class PartiePage {
     return compte;
   });
 
+  /** Classement affiché en fin de partie : ordre d'arrivée, puis les disqualifiés. */
+  readonly classement = computed(() => {
+    const etat = this.partie().etat();
+    if (!etat || etat.phase !== 'TERMINEE') return [];
+    return classementFinal(etat).map((couleur, i) => ({
+      couleur,
+      rang: rangTexte(i + 1),
+      nom: this.partie().nomDe(couleur),
+      disqualifie: etat.disqualifies.includes(couleur),
+    }));
+  });
+
   /** Morceaux de confettis de l'écran de victoire. */
   readonly confettis = Array.from({ length: 28 }, (_, i) => ({
     gauche: Math.random() * 100,
@@ -111,7 +124,7 @@ export class PartiePage {
     addIcons({ arrowBack, bookOutline, exitOutline, home, refresh, trophy });
     const minuterie = setInterval(() => this.horloge.set(Date.now()), 250);
     inject(DestroyRef).onDestroy(() => clearInterval(minuterie));
-    // Retiré par le serveur pour inactivité : l'écran en ligne affiche la raison.
+    // Disqualifié par le serveur pour inactivité : l'écran en ligne affiche la raison.
     effect(() => {
       if (this.estEnLigne() && this.enLigne.exclusion()) this.navigation.navigateRoot('/en-ligne');
     });
@@ -145,7 +158,7 @@ export class PartiePage {
     const alerte = await this.alertes.create({
       header: 'Quitter la partie ?',
       message: this.estEnLigne()
-        ? 'Un bot prendra ta place et tu ne pourras plus revenir dans cette partie, même avec le code.'
+        ? 'Tu seras disqualifié et classé dernier, sans pouvoir revenir dans cette partie.'
         : 'La partie sera perdue et ne pourra pas être reprise.',
       buttons: [
         { text: 'Annuler', role: 'cancel' },

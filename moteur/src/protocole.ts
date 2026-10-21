@@ -5,11 +5,17 @@ import type { Coup, Couleur, EtatPartie } from './types.js';
  * Uniquement des types : le moteur reste sans code réseau.
  */
 
+/** Tours qu'un joueur peut laisser jouer par le serveur avant d'être disqualifié. */
+export const CHANCES_MAX = 4;
+
 export interface JoueurSalon {
   couleur: Couleur;
   nom: string;
   connecte: boolean;
   bot: boolean;
+  /** Tours où le serveur a dû jouer à sa place, sur toute la partie. */
+  chancesPerdues: number;
+  disqualifie: boolean;
 }
 
 export interface InfoSalon {
@@ -34,7 +40,7 @@ export interface MajPartie {
   delai: { restant: number; total: number } | null;
 }
 
-/** Envoyé au joueur retiré de la partie après trop de tours sans jouer. */
+/** Envoyé au joueur disqualifié après trop de tours sans jouer. */
 export interface AvisExclusion {
   message: string;
 }

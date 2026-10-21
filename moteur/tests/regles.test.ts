@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   cheminCoup,
+  classementFinal,
   cleCoup,
   coupAutomatique,
   coupsPossibles,
   creerPartie,
+  disqualifier,
   jouer,
   joueurActif,
+  joueursEnCourse,
   lancerDe,
+  terminerPartie,
 } from '../src/moteur.js';
 import type { Coup } from '../src/types.js';
 import { arrive, coupsDe, maison, piste, position, positionDe, prisonnier } from './outils.js';
@@ -370,5 +374,92 @@ describe('Coup automatique', () => {
   it('laisse choisir dès que deux coups mènent à des résultats différents', () => {
     expect(coupAutomatique(position({ pions: { 'ROUGE-0': piste(10), 'ROUGE-1': piste(20) }, des: [3] }))).toBeNull();
     expect(coupAutomatique(position({ pions: { 'ROUGE-0': piste(10) }, des: [6, 4] }))).toBeNull();
+  });
+});
+
+describe('Classement', () => {
+  const presqueFini = { 'ROUGE-0': arrive(), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': maison('ROUGE', 5) };
+
+  it('à plus de deux, la partie continue après le premier arrivé, qui ne rejoue plus', () => {
+    const etat = position({ joueurs: ['ROUGE', 'VERT', 'JAUNE'], pions: presqueFini, des: [1] });
+    const apres = jouer(etat, coupsPossibles(etat)[0]);
+    expect(apres.phase).toBe('LANCER');
+    expect(apres.gagnant).toBe('ROUGE');
+    expect(apres.classement).toEqual(['ROUGE']);
+    expect(apres.evenement).toEqual({ type: 'VICTOIRE', couleur: 'ROUGE' });
+    expect(joueurActif(apres)).toBe('VERT');
+    expect(joueursEnCourse(apres)).toEqual(['VERT', 'JAUNE']);
+
+    const tourJaune = lancerDe({ ...apres, tour: 2 }, 3);
+    expect(joueurActif(tourJaune)).toBe('VERT');
+  });
+
+  it('quand l’avant-dernier arrive, le dernier prend la dernière place et la partie s’arrête', () => {
+    const etat = {
+      ...position({
+        joueurs: ['ROUGE', 'VERT', 'JAUNE'],
+        pions: { 'VERT-0': arrive(), 'VERT-1': arrive(), 'VERT-2': arrive(), 'VERT-3': maison('VERT', 5) },
+        actif: 'VERT',
+        des: [1],
+      }),
+      classement: ['ROUGE' as const],
+      gagnant: 'ROUGE' as const,
+    };
+    const fin = jouer(etat, coupsPossibles(etat)[0]);
+    expect(fin.phase).toBe('TERMINEE');
+    expect(fin.evenement).toEqual({ type: 'CLASSE', couleur: 'VERT' });
+    expect(fin.classement).toEqual(['ROUGE', 'VERT', 'JAUNE']);
+  });
+});
+
+describe('Disqualification', () => {
+  it('retire ses pions, libère ses prisonniers et passe la main s’il devait jouer', () => {
+    const etat = position({
+      joueurs: ['ROUGE', 'VERT', 'JAUNE'],
+      pions: { 'ROUGE-0': piste(5), 'VERT-0': prisonnier('ROUGE'), 'JAUNE-0': piste(30) },
+    });
+    const apres = disqualifier(etat, 'ROUGE');
+    expect(apres.pions.some((p) => p.couleur === 'ROUGE')).toBe(false);
+    expect(positionDe(apres, 'VERT-0')).toEqual({ type: 'BASE' });
+    expect(apres.disqualifies).toEqual(['ROUGE']);
+    expect(apres.evenement).toEqual({ type: 'DISQUALIFIE', couleur: 'ROUGE' });
+    expect(joueurActif(apres)).toBe('VERT');
+    expect(apres.phase).toBe('LANCER');
+  });
+
+  it('ne change pas le tour d’un autre joueur', () => {
+    const etat = position({ joueurs: ['ROUGE', 'VERT', 'JAUNE'], actif: 'VERT', des: [3], pions: { 'VERT-0': piste(14) } });
+    const apres = disqualifier(etat, 'JAUNE');
+    expect(joueurActif(apres)).toBe('VERT');
+    expect(apres.des).toEqual([3]);
+  });
+
+  it('à deux, l’autre joueur gagne et le disqualifié est dernier', () => {
+    const fin = disqualifier(creerPartie(['ROUGE', 'JAUNE']), 'ROUGE');
+    expect(fin.phase).toBe('TERMINEE');
+    expect(fin.gagnant).toBe('JAUNE');
+    expect(classementFinal(fin)).toEqual(['JAUNE', 'ROUGE']);
+  });
+
+  it('les disqualifiés sont classés après tous les autres, le premier disqualifié en dernier', () => {
+    let etat = creerPartie(['ROUGE', 'VERT', 'JAUNE', 'BLEU']);
+    etat = disqualifier(etat, 'VERT');
+    etat = disqualifier(etat, 'ROUGE');
+    expect(classementFinal(etat)).toEqual(['JAUNE', 'BLEU', 'ROUGE', 'VERT']);
+    expect(disqualifier(etat, 'VERT')).toBe(etat);
+  });
+});
+
+describe('Arrêt avant la fin', () => {
+  it('classe les joueurs restants selon le chemin parcouru', () => {
+    const etat = position({
+      joueurs: ['ROUGE', 'VERT', 'JAUNE'],
+      // Chemin compté depuis la case de départ de chaque couleur : rouge 3, vert 27, jaune 24.
+      pions: { 'ROUGE-0': piste(3), 'VERT-0': piste(40), 'JAUNE-0': piste(50) },
+    });
+    const fin = terminerPartie(etat);
+    expect(fin.phase).toBe('TERMINEE');
+    expect(fin.classement).toEqual(['VERT', 'JAUNE', 'ROUGE']);
+    expect(fin.gagnant).toBe('VERT');
   });
 });

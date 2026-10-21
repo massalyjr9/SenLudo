@@ -25,7 +25,8 @@ export interface Coup {
   captures: string[];
 }
 
-export type TypeEvenement = 'SIX_PERDUS' | 'DES_PERDUS' | 'VICTOIRE';
+/** VICTOIRE : premier arrivé. CLASSE : un joueur suivant a fini sa course. */
+export type TypeEvenement = 'SIX_PERDUS' | 'DES_PERDUS' | 'VICTOIRE' | 'CLASSE' | 'DISQUALIFIE';
 
 export interface Evenement {
   type: TypeEvenement;
@@ -38,6 +39,11 @@ export interface EtatPartie {
   tour: number;
   phase: Phase;
   des: number[];
+  /** Premier joueur arrivé. */
   gagnant: Couleur | null;
+  /** Joueurs qui ont fini leur course, dans l'ordre d'arrivée. */
+  classement: Couleur[];
+  /** Joueurs disqualifiés, dans l'ordre : ils sont classés derniers. */
+  disqualifies: Couleur[];
   evenement: Evenement | null;
 }

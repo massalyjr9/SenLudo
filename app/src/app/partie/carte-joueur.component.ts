@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { CHANCES_MAX } from 'ludo-senegal-moteur';
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cloudOfflineOutline, hardwareChip, person } from 'ionicons/icons';
+import { cloudOfflineOutline, hardwareChip, heart, heartOutline, person } from 'ionicons/icons';
 import { JoueurPartie } from './controleur-partie';
 import { DeComponent } from './de.component';
 
@@ -14,13 +15,16 @@ import { DeComponent } from './de.component';
       [class.actif]="actif()"
       [class.droite]="aDroite()"
       [class.deconnecte]="!joueur().connecte"
+      [class.disqualifie]="joueur().disqualifie"
     >
       <div class="avatar">
         <ion-icon [name]="icone()" />
       </div>
       <div class="infos">
         <span class="nom">{{ joueur().nom }}</span>
-        @if (actif() && des().length > 0) {
+        @if (joueur().disqualifie) {
+          <span class="etat-joueur">Disqualifié</span>
+        } @else if (actif() && des().length > 0) {
           <span class="des">
             @for (v of des(); track $index) {
               <app-de [valeur]="v" [petit]="true" />
@@ -30,6 +34,13 @@ import { DeComponent } from './de.component';
           <span class="progression" [attr.aria-label]="arrives() + ' pions arrivés sur 4'">
             @for (i of [0, 1, 2, 3]; track i) {
               <span class="point" [class.plein]="i < arrives()"></span>
+            }
+          </span>
+        }
+        @if (chances(); as c) {
+          <span class="chances" [attr.aria-label]="c.restantes + ' chances sur ' + c.total">
+            @for (restante of c.coeurs; track $index) {
+              <ion-icon [name]="restante ? 'heart' : 'heart-outline'" [class.perdue]="!restante" />
             }
           </span>
         }
@@ -73,6 +84,24 @@ import { DeComponent } from './de.component';
 
       }
       &.deconnecte .avatar { filter: grayscale(1); }
+      &.disqualifie { opacity: 0.45; }
+      &.disqualifie .avatar { filter: grayscale(1); }
+      &.disqualifie .nom { text-decoration: line-through; }
+    }
+
+    .etat-joueur {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ludo-texte-doux);
+    }
+
+    .chances {
+      display: flex;
+      gap: 2px;
+      color: var(--couleur);
+      font-size: 11px;
+
+      .perdue { opacity: 0.5; }
     }
 
     .avatar {
@@ -154,6 +183,14 @@ export class CarteJoueurComponent {
   readonly peutLancer = input(false);
   readonly lancer = output<void>();
 
+  /** En ligne : chances restantes avant la disqualification, en cœurs pleins puis vides. */
+  readonly chances = computed(() => {
+    const joueur = this.joueur();
+    if (joueur.chancesPerdues === undefined || joueur.type === 'BOT' || joueur.disqualifie) return null;
+    const restantes = Math.max(0, CHANCES_MAX - joueur.chancesPerdues);
+    return { restantes, total: CHANCES_MAX, coeurs: Array.from({ length: CHANCES_MAX }, (_, i) => i < restantes) };
+  });
+
   readonly icone = computed(() => {
     const joueur = this.joueur();
     if (!joueur.connecte) return 'cloud-offline-outline';
@@ -161,6 +198,6 @@ export class CarteJoueurComponent {
   });
 
   constructor() {
-    addIcons({ cloudOfflineOutline, hardwareChip, person });
+    addIcons({ cloudOfflineOutline, hardwareChip, heart, heartOutline, person });
   }
 }

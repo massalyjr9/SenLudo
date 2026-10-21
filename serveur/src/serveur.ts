@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { createServer } from 'node:http';
 import {
   AvisExclusion,
+  CHANCES_MAX,
   Couleur,
   DemandeCreation,
   DemandeDemarrage,
@@ -16,7 +17,7 @@ import {
 } from 'ludo-senegal-moteur';
 import { Server, Socket } from 'socket.io';
 import { Limiteur } from './limiteur.js';
-import { Attendu, Salon, TOURS_INACTIFS_MAX, nettoyerNom } from './salon.js';
+import { Attendu, Salon, nettoyerNom } from './salon.js';
 
 export interface OptionsServeur {
   port: number;
@@ -59,8 +60,8 @@ const LONGUEUR_CODE = 5;
 const TAILLE_MESSAGE_MAX = 4 * 1024;
 /** Même message pour un code inconnu et un salon déjà commencé, pour ne rien révéler. */
 const SALON_INDISPONIBLE = 'Ce salon n’est pas disponible.';
-const PARTIE_QUITTEE = 'Tu as quitté cette partie : tu ne peux plus y revenir.';
-const AVIS_EXCLUSION = `Tu n’as pas joué pendant ${TOURS_INACTIFS_MAX} tours : tu as été retiré de la partie.`;
+const PARTIE_QUITTEE = 'Tu as quitté cette partie ou en as été disqualifié : tu ne peux plus y revenir.';
+const AVIS_EXCLUSION = `Tu as laissé passer ${CHANCES_MAX} tours sans jouer : tu es disqualifié et classé dernier.`;
 
 interface DonneesSocket {
   code?: string;
@@ -148,7 +149,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
         const exclu = salon.expirer();
         if (exclu) {
           retirerSocket(salon, exclu, AVIS_EXCLUSION);
-          if (salon.participants.every((p) => p.bot)) return supprimer(salon.code);
+          if (salon.abandonne) return supprimer(salon.code);
         }
       }
       diffuser(salon);
@@ -182,7 +183,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
     socketsActifs.delete(`${salon.code}:${socket.data.couleur}`);
     socket.leave(salon.code);
     socket.data = {};
-    if (salon.participants.every((p) => p.bot)) supprimer(salon.code);
+    if (salon.abandonne) supprimer(salon.code);
     else diffuser(salon);
   };
 

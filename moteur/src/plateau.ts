@@ -1,4 +1,4 @@
-import type { Couleur, Position } from './types.js';
+import type { Couleur, Pion, Position } from './types.js';
 
 export const COULEURS: readonly Couleur[] = ['ROUGE', 'VERT', 'JAUNE', 'BLEU'];
 
@@ -81,4 +81,19 @@ export function casesSuivantes(position: Position, couleurPion: Couleur): Positi
 export function casePrecedenteIntrus(position: { type: 'MAISON'; couleur: Couleur; pas: number }): Position {
   if (position.pas > 1) return { type: 'MAISON', couleur: position.couleur, pas: position.pas - 1 };
   return { type: 'PISTE', case: entreeMaison(position.couleur) };
+}
+
+/** Nombre de cases déjà parcourues par un pion depuis sa case de départ (56 une fois arrivé). */
+export function progression(pion: Pion): number {
+  const position = pion.position;
+  switch (position.type) {
+    case 'PISTE':
+      return (position.case - caseDepart(pion.couleur) + TAILLE_PISTE) % TAILLE_PISTE;
+    case 'MAISON':
+      return position.couleur === pion.couleur ? 50 + position.pas : 0;
+    case 'ARRIVE':
+      return 56;
+    default:
+      return 0;
+  }
 }

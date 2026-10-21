@@ -42,4 +42,5 @@
 
 ## Fin de partie
 
-21. Le premier joueur dont les 4 pions sont arrivés au centre gagne.
+21. Le premier joueur dont les 4 pions sont arrivés au centre gagne. Les autres continuent pour les places suivantes ; la partie s'arrête quand il ne reste qu'un joueur en course, qui prend la dernière place. Un joueur qui a fini ne joue plus.
+22. Un joueur disqualifié quitte la partie : ses pions sont retirés du plateau, les pions qu'il retenait prisonniers rentrent dans leur base, et il est classé après tous les autres.

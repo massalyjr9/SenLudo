@@ -11,6 +11,9 @@ export interface JoueurPartie {
   nom: string;
   type: TypeJoueur;
   connecte: boolean;
+  /** En ligne seulement : tours que le serveur a dû jouer à sa place. */
+  chancesPerdues?: number;
+  disqualifie?: boolean;
 }
 
 const DUREE_LANCER = 650;
@@ -20,6 +23,9 @@ const DUREE_MESSAGE = 2200;
 const DELAI_AUTOMATIQUE = 400;
 
 const attendre = (ms: number) => new Promise<void>((fin) => setTimeout(fin, ms));
+
+/** Vrai si le dernier coup a fini la course d'un joueur (son propre son prend alors le relais). */
+const finDeCourse = (etat: EtatPartie) => etat.evenement?.type === 'VICTOIRE' || etat.evenement?.type === 'CLASSE';
 
 /**
  * Partie affichée à l'écran : état, animations du dé et des pions, messages.
@@ -105,7 +111,7 @@ export abstract class ControleurPartie {
       if (coup.captures.length > 0) {
         vibrer(ImpactStyle.Heavy);
         this.sons.jouer('CAPTURE');
-      } else if (coup.destination.type === 'ARRIVE' && suivant.phase !== 'TERMINEE') {
+      } else if (coup.destination.type === 'ARRIVE' && !finDeCourse(suivant)) {
         this.sons.jouer('ARRIVEE');
       }
       this.surcharges.set({});
@@ -120,9 +126,11 @@ export abstract class ControleurPartie {
   private valider(suivant: EtatPartie) {
     this.etat.set(suivant);
     this.animationEnCours.set(false);
-    if (suivant.evenement) {
-      this.afficherMessage(messageEvenement(suivant.evenement, this.nomDe(suivant.evenement.couleur)));
-      this.sons.jouer(suivant.evenement.type === 'VICTOIRE' ? 'VICTOIRE' : 'PERDU');
+    const evenement = suivant.evenement;
+    if (evenement) {
+      const rang = suivant.classement.indexOf(evenement.couleur) + 1;
+      this.afficherMessage(messageEvenement(evenement, this.nomDe(evenement.couleur), rang));
+      this.sons.jouer(evenement.type === 'VICTOIRE' ? 'VICTOIRE' : evenement.type === 'CLASSE' ? 'ARRIVEE' : 'PERDU');
     }
     this.apresChangement(suivant);
     this.jouerSiSansChoix(suivant);

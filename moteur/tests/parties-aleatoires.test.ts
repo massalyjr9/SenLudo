@@ -55,8 +55,9 @@ describe('Parties complètes jouées au hasard', () => {
     it(`partie ${graine} à ${joueurs.length} joueurs`, () => {
       const fin = jouerPartie(joueurs, joueurs.map(() => 'HASARD'), graine);
       expect(fin.phase).toBe('TERMINEE');
-      expect(fin.gagnant).not.toBeNull();
-      expect(fin.evenement?.type).toBe('VICTOIRE');
+      expect(fin.gagnant).toBe(fin.classement[0]);
+      expect([...fin.classement].sort()).toEqual([...joueurs].sort());
+      expect(['VICTOIRE', 'CLASSE']).toContain(fin.evenement?.type);
     });
   }
 });

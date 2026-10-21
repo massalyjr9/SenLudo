@@ -9,7 +9,9 @@ import {
   creerPartie,
   jouer,
   joueurActif,
+  joueursEnCourse,
   lancerDe,
+  terminerPartie,
 } from 'ludo-senegal-moteur';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
 import { NOMS_COULEURS } from './libelles';
@@ -74,7 +76,9 @@ export class PartieLocaleService extends ControleurPartie {
     this.joueurs.set(sauvegarde.joueurs);
     this.niveau = sauvegarde.niveau ?? 'NORMAL';
     this.active = true;
-    this.afficherEtat(sauvegarde.etat);
+    // Les sauvegardes d'avant le classement n'ont ni classement ni disqualifiés.
+    const etat = sauvegarde.etat;
+    this.afficherEtat({ ...etat, classement: etat.classement ?? [], disqualifies: etat.disqualifies ?? [] });
     return true;
   }
 
@@ -116,6 +120,12 @@ export class PartieLocaleService extends ControleurPartie {
 
   protected override apresChangement(etat: EtatPartie) {
     ecrireSauvegarde({ etat, joueurs: this.joueurs(), niveau: this.niveau });
+    // Tous les humains ont fini : inutile de regarder les ordis jouer la fin.
+    const humainEnCourse = joueursEnCourse(etat).some((c) => this.couleursLocales().includes(c));
+    if (etat.phase !== 'TERMINEE' && !humainEnCourse) {
+      this.afficherEtat(terminerPartie(etat));
+      return;
+    }
     this.planifierBot(etat);
   }
 

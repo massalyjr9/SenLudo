@@ -106,7 +106,11 @@ export class ReglesPage {
     {
       icone: 'flag',
       titre: 'Victoire',
-      points: ['Le premier joueur qui amène ses 4 pions au centre gagne.'],
+      points: [
+        'Le premier joueur qui amène ses 4 pions au centre gagne.',
+        'À 3 ou 4, la partie continue pour les places suivantes, jusqu’au classement complet.',
+        'En ligne, chaque tour joué par le serveur à ta place te coûte une chance. Après 4 chances perdues, ou si tu quittes, tu es disqualifié et classé dernier.',
+      ],
     },
   ];
 

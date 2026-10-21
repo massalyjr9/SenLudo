@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   ActionPartie,
+  CHANCES_MAX,
   COULEURS,
   Couleur,
   EtatPartie,
@@ -10,9 +11,12 @@ import {
   cleCoup,
   coupsPossibles,
   creerPartie,
+  disqualifier,
   jouer,
   joueurActif,
+  joueursEnCourse,
   lancerDe,
+  terminerPartie,
 } from 'ludo-senegal-moteur';
 
 /** Couleurs utilisées selon le nombre de joueurs. À 2, les joueurs sont face à face. */
@@ -24,17 +28,15 @@ export const PLACES_PAR_NOMBRE: Readonly<Record<number, Couleur[]>> = {
 
 export const LONGUEUR_NOM_MAX = 16;
 
-/** Après ce nombre de tours de suite sans rien faire, le joueur est retiré de la partie. */
-export const TOURS_INACTIFS_MAX = 3;
-
 export interface Participant {
   couleur: Couleur;
   nom: string;
   jeton: string;
   bot: boolean;
   connecte: boolean;
-  /** Tours de suite où le serveur a dû tout jouer à sa place. */
-  toursInactifs: number;
+  /** Tours où le serveur a dû jouer à sa place, sur toute la partie. Au bout de CHANCES_MAX, il est disqualifié. */
+  chancesPerdues: number;
+  disqualifie: boolean;
 }
 
 /** Qui doit agir maintenant : un bot, un humain (connecté ou non), ou personne. */
@@ -62,10 +64,9 @@ export class Salon {
   etat: EtatPartie | null = null;
   derniereAction: ActionPartie = null;
   derniereActivite = Date.now();
-  /** Ce qui s'est passé pendant le tour en cours, pour compter les tours sans action. */
-  private aAgiCeTour = false;
+  /** Vrai si le serveur a dû jouer à la place du joueur pendant le tour en cours. */
   private remplaceCeTour = false;
-  /** Couleur retirée par la dernière action, s'il y en a une. */
+  /** Couleur disqualifiée par la dernière action, s'il y en a une. */
   private exclu: Couleur | null = null;
 
   constructor(
@@ -82,6 +83,11 @@ export class Salon {
     return this.etat !== null;
   }
 
+  /** Plus aucun humain ne peut jouer : la partie n'a plus de raison d'exister. */
+  get abandonne(): boolean {
+    return this.participants.every((p) => p.bot || p.disqualifie);
+  }
+
   get vide(): boolean {
     return this.participants.every((p) => p.bot || !p.connecte);
   }
@@ -94,7 +100,7 @@ export class Salon {
     if (this.demarre) return echec('La partie a déjà commencé.');
     const libre = this.places.find((c) => !this.participant(c));
     if (!libre) return echec('Le salon est complet.');
-    const participant: Participant = { couleur: libre, nom, jeton: randomUUID(), bot: false, connecte: true, toursInactifs: 0 };
+    const participant: Participant = { couleur: libre, nom, jeton: randomUUID(), bot: false, connecte: true, chancesPerdues: 0, disqualifie: false };
     this.participants.push(participant);
     this.hote ??= libre;
     this.toucher();
@@ -103,7 +109,7 @@ export class Salon {
 
   /** Retrouve un joueur grâce à son jeton, après une coupure. */
   reprendre(jeton: string): Participant | null {
-    const participant = this.participants.find((p) => !p.bot && p.jeton === jeton);
+    const participant = this.participants.find((p) => !p.bot && !p.disqualifie && p.jeton === jeton);
     if (!participant) return null;
     participant.connecte = true;
     this.toucher();
@@ -115,22 +121,23 @@ export class Salon {
     if (participant) participant.connecte = false;
   }
 
-  /** Vrai si ce jeton est celui d'un joueur qui a quitté la partie ou en a été retiré. */
+  /** Vrai si ce jeton est celui d'un joueur qui a quitté la partie ou en a été disqualifié. */
   aQuitte(jeton: string): boolean {
-    return this.demarre && this.participants.some((p) => p.bot && p.jeton === jeton);
+    return this.demarre && this.participants.some((p) => p.disqualifie && p.jeton === jeton);
   }
 
   /**
-   * Avant le départ, le joueur libère sa place. Pendant la partie, un bot le remplace
-   * pour de bon : son jeton ne permet plus de revenir.
+   * Avant le départ, le joueur libère sa place. Pendant la partie, il est disqualifié :
+   * ses pions quittent le plateau, il est classé dernier et son jeton ne permet plus de revenir.
+   * Une fois la partie finie, il s'en va simplement.
    */
   quitter(couleur: Couleur) {
     const participant = this.participant(couleur);
     if (!participant) return;
-    if (this.demarre) {
+    if (this.etat?.phase === 'TERMINEE') {
       participant.connecte = false;
-      participant.bot = true;
-      participant.nom = `${participant.nom} (bot)`;
+    } else if (this.demarre) {
+      this.disqualifierParticipant(participant);
     } else {
       this.participants.splice(this.participants.indexOf(participant), 1);
     }
@@ -146,7 +153,7 @@ export class Salon {
     if (completerAvecBots) {
       for (const couleur of this.places) {
         if (!this.participant(couleur)) {
-          this.participants.push({ couleur, nom: `Bot ${couleur.toLowerCase()}`, jeton: randomUUID(), bot: true, connecte: true, toursInactifs: 0 });
+          this.participants.push({ couleur, nom: `Bot ${couleur.toLowerCase()}`, jeton: randomUUID(), bot: true, connecte: true, chancesPerdues: 0, disqualifie: false });
         }
       }
     }
@@ -156,6 +163,22 @@ export class Salon {
     this.derniereAction = null;
     this.toucher();
     return succes(undefined);
+  }
+
+  private disqualifierParticipant(participant: Participant) {
+    participant.connecte = false;
+    participant.disqualifie = true;
+    if (!this.etat) return;
+    this.etat = disqualifier(this.etat, participant.couleur);
+    this.derniereAction = null;
+    this.arreterSansHumain();
+  }
+
+  /** Quand plus aucun humain n'est en course, les bots ne jouent pas la fin pour rien. */
+  private arreterSansHumain() {
+    if (!this.etat || this.etat.phase === 'TERMINEE') return;
+    const humainEnCourse = joueursEnCourse(this.etat).some((c) => !this.participant(c)?.bot);
+    if (!humainEnCourse) this.etat = terminerPartie(this.etat);
   }
 
   lancer(par: Couleur): Resultat {
@@ -179,7 +202,7 @@ export class Salon {
 
   /**
    * Le joueur humain dont c'est le tour a laissé passer son délai : le serveur agit à sa place.
-   * Renvoie sa couleur s'il vient d'être retiré de la partie pour inactivité.
+   * Renvoie sa couleur s'il vient d'être disqualifié pour inactivité.
    */
   expirer(): Couleur | null {
     if (this.attendu() !== 'HUMAIN') return null;
@@ -214,33 +237,44 @@ export class Salon {
     return succes(undefined);
   }
 
-  /** Compte les tours sans action : au bout de TOURS_INACTIFS_MAX, le joueur est retiré. */
+  /**
+   * Chaque tour où le serveur a dû lancer ou choisir à la place du joueur lui coûte une chance.
+   * Au bout de CHANCES_MAX, il est disqualifié.
+   */
   private apresAction(par: Couleur, automatique: boolean) {
     this.toucher();
     this.exclu = null;
     if (automatique) this.remplaceCeTour = true;
-    else this.aAgiCeTour = true;
     const tourFini = this.etat!.phase === 'TERMINEE' || joueurActif(this.etat!) !== par;
     if (!tourFini) return;
 
     const participant = this.participant(par);
-    if (participant && !participant.bot) {
-      if (this.aAgiCeTour) participant.toursInactifs = 0;
-      else if (this.remplaceCeTour) participant.toursInactifs++;
-      if (participant.toursInactifs >= TOURS_INACTIFS_MAX && this.etat!.phase !== 'TERMINEE') {
-        this.quitter(par);
+    if (participant && !participant.bot && this.remplaceCeTour) {
+      participant.chancesPerdues++;
+      if (participant.chancesPerdues >= CHANCES_MAX && this.etat!.phase !== 'TERMINEE') {
+        const action = this.derniereAction;
+        this.disqualifierParticipant(participant);
+        // Le dernier coup joué pour lui reste à animer chez les autres.
+        this.derniereAction = action;
         this.exclu = par;
       }
     }
-    this.aAgiCeTour = false;
     this.remplaceCeTour = false;
+    this.arreterSansHumain();
   }
 
   info(): InfoSalon {
     return {
       code: this.code,
       places: this.places,
-      joueurs: this.participants.map(({ couleur, nom, connecte, bot }) => ({ couleur, nom, connecte, bot })),
+      joueurs: this.participants.map(({ couleur, nom, connecte, bot, chancesPerdues, disqualifie }) => ({
+        couleur,
+        nom,
+        connecte,
+        bot,
+        chancesPerdues,
+        disqualifie,
+      })),
       hote: this.hote ?? this.places[0],
       demarre: this.demarre,
     };
