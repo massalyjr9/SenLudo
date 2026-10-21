@@ -1,12 +1,14 @@
 import { randomInt } from 'node:crypto';
 import { createServer } from 'node:http';
 import {
+  AvisExclusion,
   Couleur,
   DemandeCreation,
   DemandeDemarrage,
   DemandeJouer,
   DemandeRejoindre,
   EtatPartie,
+  InfoSalon,
   MESSAGES,
   MajPartie,
   ReponseEntree,
@@ -65,6 +67,13 @@ interface DonneesSocket {
   couleur?: Couleur;
 }
 
+/** Évènements envoyés par le serveur aux clients. */
+interface EvenementsServeur {
+  [MESSAGES.majSalon]: (info: InfoSalon) => void;
+  [MESSAGES.majPartie]: (maj: MajPartie) => void;
+  [MESSAGES.exclu]: (avis: AvisExclusion) => void;
+}
+
 type Rappel<T> = (reponse: T) => void;
 
 /** Action automatique programmée pour un salon, et l'état de la partie pour lequel elle l'a été. */
@@ -82,7 +91,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
     reponse.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     reponse.end('ok');
   });
-  const io = new Server<Record<string, never>, Record<string, never>, Record<string, never>, DonneesSocket>(http, {
+  const io = new Server<Record<string, never>, EvenementsServeur, Record<string, never>, DonneesSocket>(http, {
     cors: { origin: config.origines },
     maxHttpBufferSize: TAILLE_MESSAGE_MAX,
     pingTimeout: 20000,
