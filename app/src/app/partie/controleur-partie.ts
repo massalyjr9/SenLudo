@@ -1,6 +1,6 @@
 import { Signal, computed, inject, signal } from '@angular/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { Coup, Couleur, EtatPartie, Position, cheminCoup, joueurActif } from 'ludo-senegal-moteur';
+import { Coup, Couleur, EtatPartie, Position, cheminCoup, coupAutomatique, joueurActif } from 'ludo-senegal-moteur';
 import { SonsService } from '../partage/sons.service';
 import { NOMS_COULEURS, messageEvenement } from './libelles';
 
@@ -16,6 +16,8 @@ export interface JoueurPartie {
 const DUREE_LANCER = 650;
 const DUREE_PAS = 140;
 const DUREE_MESSAGE = 2200;
+/** Pause avant un coup joué à la place du joueur, pour qu'il voie ce qui se passe. */
+const DELAI_AUTOMATIQUE = 400;
 
 const attendre = (ms: number) => new Promise<void>((fin) => setTimeout(fin, ms));
 
@@ -123,6 +125,17 @@ export abstract class ControleurPartie {
       this.sons.jouer(suivant.evenement.type === 'VICTOIRE' ? 'VICTOIRE' : 'PERDU');
     }
     this.apresChangement(suivant);
+    this.jouerSiSansChoix(suivant);
+  }
+
+  /** Quand tous les coups possibles reviennent au même, le joueur n'a pas à toucher de pion. */
+  private jouerSiSansChoix(etat: EtatPartie) {
+    if (etat.phase !== 'JOUER' || !this.peutAgir()) return;
+    const coup = coupAutomatique(etat);
+    if (!coup) return;
+    setTimeout(() => {
+      if (this.etat() === etat && this.peutAgir()) this.jouer(coup);
+    }, DELAI_AUTOMATIQUE);
   }
 
   /** Appelé après chaque nouvel état affiché (sauvegarde, bots...). */

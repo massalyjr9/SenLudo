@@ -210,6 +210,22 @@ export function cleCoup(coup: Coup): string {
 }
 
 /**
+ * Coup à jouer sans demander au joueur, quand il n'a pas de vrai choix : tous les coups possibles
+ * reviennent au même (par exemple sortir l'un des pions en base, qui sont interchangeables).
+ * Le pion est alors tiré au hasard parmi les pions équivalents. Renvoie null s'il y a un choix à faire.
+ */
+export function coupAutomatique(etat: EtatPartie, aleatoire: () => number = Math.random): Coup | null {
+  const coups = coupsPossibles(etat);
+  if (coups.length === 0) return null;
+  const depart = (coup: Coup) => etat.pions.find((p) => p.id === coup.pionId)!.position;
+  const equivalence = (coup: Coup) =>
+    `${coup.type}|${cleePosition(depart(coup))}|${coup.des.join(',')}|${cleePosition(coup.destination)}`;
+  const reference = equivalence(coups[0]);
+  if (coups.some((c) => equivalence(c) !== reference)) return null;
+  return coups[Math.floor(aleatoire() * coups.length)];
+}
+
+/**
  * Suite des positions traversées par le pion pendant un coup, destination comprise.
  * Sert à animer le déplacement case par case.
  */

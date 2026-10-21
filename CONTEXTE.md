@@ -1,52 +1,47 @@
 # Contexte du projet : SenLudo, Ludo sénégalais (jeu mobile)
 
-Ce document donne tout le contexte nécessaire pour reprendre le projet sans historique de conversation.
+Ce document donne tout le contexte nécessaire pour reprendre le projet sans historique de conversation. Il s'adresse en priorité à un assistant IA qui arrive sur le dépôt : lire ce fichier en entier avant toute modification.
 
 ## 1. En bref
 
 - **Nom du jeu** : SenLudo (identifiant d'application `com.senludo.app`).
 - **Objectif** : un jeu de Ludo pour mobile qui applique les règles jouées au Sénégal, différentes de celles des applications de Ludo grand public (prison, blocages qu'on écrase avec des 6, capture dans la maison adverse, possibilité de refaire un tour).
 - **Porteur du projet** : Idrissa, développeur Full Stack Java / Angular basé à Lyon.
-- **Avancement** :
-  - moteur de règles terminé et testé, avec un bot (TypeScript, 120 tests) ;
-  - application Ionic + Angular jouable : partie locale de 2 à 4 joueurs (humains ou bots), partie en ligne, animations (10 tests) ;
-  - serveur en ligne Node + Socket.IO qui réutilise le moteur (14 tests) ;
-  - interface refaite : thème de jeu sombre, accueil simplifié, cartes joueurs, écran des règles ;
-  - projet Android généré (`app/android/`), icône et écran de démarrage en place, orientation portrait ;
-  - projet iOS généré (`app/ios/`), mêmes icônes, portrait ;
-  - serveur déployé sur Render : https://senludo-serveur.onrender.com (fichier `render.yaml`) ;
-  - reste à faire : essais sur téléphones, politique de confidentialité, publication.
+- **État** : le jeu est complet et jouable (local et en ligne). Il reste les essais sur vrais téléphones, la politique de confidentialité et la publication sur les stores.
 
 ## 2. Consignes de travail (à respecter)
 
 - Échanges et nommage du code en **français** (`creerPartie`, `coupsPossibles`, `jouer`...).
 - Ne jamais utiliser le tiret long (caractère Unicode U+2014), ni dans les réponses ni dans le code.
 - Livrer uniquement les fichiers créés ou modifiés, jamais tout le projet.
-- Ne pas ajouter de fichier de messages de commit dans le projet. Donner les messages de commit dans la conversation. Idrissa crée lui-même le dépôt Git et fait les commits.
+- Ne pas ajouter de fichier de messages de commit dans le projet. Donner les messages de commit dans la conversation (courts, en français). Idrissa fait lui-même les commits.
 - Ne pas reprendre le nom « Ludo King » ni son visuel (marque déposée). « Ludo » seul est un terme générique.
 - Toute nouvelle règle ou modification de règle s'accompagne d'un test.
+- Respecter le style existant : signaux Angular, composants autonomes, commentaires courts en français, pas de dépendance d'exécution dans le moteur.
 
 ## 3. Stack technique
 
 | Partie | Choix |
 |---|---|
-| Node | 24 (exigé par Angular 22), fichier `.nvmrc` à la racine |
+| Node | 24 (exigé par Angular 22), fichier `.nvmrc` à la racine. Avec Node 22, `ng` refuse de démarrer : faire `nvm use 24`. |
 | Moteur de règles | TypeScript pur, aucune dépendance d'exécution, compilé dans `moteur/dist` |
 | Tests | Vitest (moteur, serveur, app via `ng test`) |
 | App mobile | Ionic 9 + Angular 22 (composants autonomes, signaux) + Capacitor 8, plateau en SVG |
 | Multijoueur en ligne | Serveur Node + Socket.IO qui réutilise le moteur. Le serveur lance le dé et valide les coups. |
+| Hébergement serveur | Render (`render.yaml`, `serveur/Dockerfile`) : https://senludo-serveur.onrender.com |
 
-L'app et le serveur dépendent du moteur par `"ludo-senegal-moteur": "file:../moteur"`. Leurs scripts `start`, `dev`, `build` et `test` recompilent le moteur avant.
+L'app et le serveur dépendent du moteur par `"ludo-senegal-moteur": "file:../moteur"`. Leurs scripts `start`, `dev`, `build` et `test` recompilent le moteur avant. Si on lance `ng build` directement, faire d'abord `npm run build` dans `moteur/`, sinon les nouvelles fonctions du moteur sont introuvables.
 
 ## 4. Vocabulaire
 
 - **Base** : zone de départ d'un joueur. Il faut un 6 pour en sortir.
 - **Piste** : le circuit commun de 52 cases.
 - **Maison / Omé** : couloir final de 5 cases propre à chaque couleur, qui mène au centre.
-- **Prisonnier** : pion capturé, retenu dans la base de celui qui l'a capturé.
+- **Prisonnier** : pion capturé, retenu dans la base de celui qui l'a capturé. Il faut un 6 pour le libérer.
 - **Blocage** : au moins deux pions de la même couleur sur une même case.
-- **Écraser** : capturer tous les pions d'un blocage.
+- **Écraser** : capturer tous les pions d'un blocage (un 6 par pion du blocage).
 - **Intrus** : pion entré dans la maison d'un adversaire pour y capturer un pion.
+- **Série de dés** : chaque 6 donne une relance ; les valeurs s'accumulent (`etat.des`) puis se jouent une par une. Six 6 d'affilée font perdre le tour (`MAX_SIX`).
 
 ## 5. Règles du jeu (référence)
 
@@ -57,9 +52,10 @@ Le règlement complet est dans `moteur/REGLES.md`. Tous les choix par défaut on
 - un blocage ne gêne que les adversaires : ses propres pions peuvent le traverser ou s'y ajouter ;
 - on est obligé de jouer si un coup est possible, les valeurs qui ne peuvent plus servir sont perdues ;
 - le propriétaire d'une maison peut capturer l'intrus qui s'y trouve, un intrus qui recule sur un pion adverse le capture ;
-- une capture ne donne pas de relance.
+- une capture ne donne pas de relance ;
+- on ne peut pas sortir de sa base si un blocage adverse occupe sa case de départ.
 
-Précision ajoutée au moteur : on ne peut pas sortir de sa base si un blocage adverse occupe sa case de départ (on ne peut ni s'arrêter sur un blocage ni l'écraser depuis la base).
+**Coup automatique** (ajouté en dernier) : quand tous les coups possibles reviennent au même, le jeu joue à la place du joueur humain après 0,4 s. Exemple : tous les pions en base et la série 6, 6, 3 : un pion est sorti tout seul (tiré au hasard, les pions en base sont interchangeables), puis le joueur choisit pour le 6 et le 3. Deux coups sont équivalents s'ils ont le même type, la même case de départ, les mêmes dés et la même destination. Dès qu'il existe un vrai choix (même un seul pion avec 6 et 4, car l'ordre peut compter), le joueur décide.
 
 ## 6. Modèle du plateau
 
@@ -72,6 +68,7 @@ Précision ajoutée au moteur : on ne peut pas sortir de sa base si un blocage a
 
 - La piste est numérotée de 0 à 51. Entrée de la maison = (case de départ + 50) modulo 52.
 - Dans une maison, les cases vont du pas 1 au pas 5, puis le centre (`ARRIVE`).
+- 4 pions par joueur (`PIONS_PAR_JOUEUR`), identifiants `COULEUR-0` à `COULEUR-3`.
 - À l'écran : grille de 15 x 15 (`app/src/app/partie/geometrie.ts`). Aux quatre coins de la croix, la piste passe en diagonale, comme sur un plateau classique.
 - Quand un seul humain joue sur l'appareil (ou en ligne), le plateau tourne pour placer sa base en bas à gauche.
 
@@ -79,17 +76,22 @@ Précision ajoutée au moteur : on ne peut pas sortir de sa base si un blocage a
 
 ```
 SenLudo/
-  .nvmrc
-  CONTEXTE.md
-  moteur/                 ludo-senegal-moteur
+  .nvmrc, render.yaml, README.md, CONTEXTE.md
+  moteur/                 ludo-senegal-moteur (règles, bot, protocole réseau)
     REGLES.md, README.md
-    src/types.ts          état, pions, coups
-    src/plateau.ts        constantes et géométrie logique
-    src/moteur.ts         règles : lancer, coups possibles, jouer, cheminCoup
-    src/bot.ts            choix d'un coup par le bot, estMenace, POIDS_BOT
-    src/protocole.ts      types des messages app <-> serveur
-    tests/                regles (40), bot (9), parties aléatoires et parties de bots (71)
+    src/types.ts          état, pions, positions, coups, événements
+    src/plateau.ts        constantes (MAX_SIX, PIONS_PAR_JOUEUR) et géométrie logique
+    src/moteur.ts         creerPartie, lancerDe, coupsPossibles, jouer, cheminCoup, coupAutomatique
+    src/bot.ts            choisirCoupBot, niveaux, POIDS_BOT, estMenace
+    src/protocole.ts      types et noms des messages app <-> serveur
+    tests/                regles, bot, parties aléatoires et parties de bots
   app/                    Ionic + Angular (voir app/README.md)
+    src/app/accueil/      écran d'accueil, configuration d'une partie locale
+    src/app/en-ligne/     créer ou rejoindre un salon
+    src/app/partie/       écran de partie, plateau SVG, dé, cartes joueurs, contrôleurs
+    src/app/regles/       écran des règles
+    src/app/partage/      logo, thème clair/sombre, sons
+    android/, ios/        projets natifs Capacitor
   serveur/                Node + Socket.IO (voir serveur/README.md), Dockerfile
 ```
 
@@ -101,33 +103,100 @@ SenLudo/
 | `lancerDe(etat, valeur)` / `lancerDeAleatoire(etat, aleatoire?)` | Ajoute une valeur à la série |
 | `coupsPossibles(etat)` | Coups autorisés |
 | `jouer(etat, coup)` | Applique un coup autorisé, refuse les autres |
+| `coupAutomatique(etat, aleatoire?)` | Coup à jouer sans demander quand il n'y a pas de vrai choix, sinon `null` |
 | `cleCoup(coup)` | Identifiant texte stable d'un coup (utilisé sur le réseau) |
 | `cheminCoup(etat, coup)` | Cases traversées, pour animer case par case |
-| `choisirCoupBot(etat, aleatoire?)` | Coup du bot pour le joueur actif |
+| `choisirCoupBot(etat, aleatoire?, niveau?)` | Coup du bot pour le joueur actif |
+
+L'état (`EtatPartie`) est immuable : chaque fonction renvoie un nouvel état. Phases : `LANCER`, `JOUER`, `TERMINEE`. Le champ `evenement` signale `SIX_PERDUS`, `DES_PERDUS` ou `VICTOIRE`.
 
 ### Bot
-Il note chaque coup : gagner, capturer ou écraser, arriver au centre, sortir, libérer, rentrer dans sa maison, mettre à l'abri un pion menacé, former un blocage, avancer. Il évite de finir à 1 à 6 cases devant un adversaire ou sur une case de départ adverse. Il bat un joueur au hasard dans plus de 70 % des parties (test).
+Il note chaque coup : gagner, capturer ou écraser, arriver au centre, sortir, libérer, rentrer dans sa maison, mettre à l'abri un pion menacé, former un blocage, avancer. Il évite de finir à 1 à 6 cases devant un adversaire ou sur une case de départ adverse.
 
-### Serveur
-Salons à code de 5 caractères, 2 à 4 places (à 2 : rouge contre jaune). L'hôte démarre, avec ou sans bots. Jeton de reconnexion par joueur. Un joueur déconnecté est remplacé par le bot après 5 s quand c'est son tour. Protections contre les abus : CORS fermé, plafond de salons (MAX_SALONS), régulation du débit, messages bornés, messages d'erreur neutres. Détail dans serveur/README.md, section Sécurité.
+Trois niveaux (`NiveauBot`) :
+- **FACILE** : 60 % de coups au hasard ;
+- **NORMAL** : 25 % de coups au hasard, sinon le meilleur coup immédiat ;
+- **DIFFICILE** : jamais de hasard, il prévoit jusqu'à 3 coups de son tour (par exemple, avec 6 puis 1, sortir puis pousser le pion).
 
-## 8. Tests
+En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par défaut).
 
-- `moteur` : `npm test`, `npm run typecheck`
-- `app` : `npm test` (géométrie du plateau, libellés des choix)
-- `serveur` : `npm test` (logique des salons, intégration Socket.IO avec de vrais clients)
+## 8. Application mobile
 
-## 9. Prochaines étapes
+### Écrans (`app.routes.ts`)
+- `/accueil` : partie contre l'ordinateur (couleur, nombre de joueurs, niveau Facile/Normal/Difficile) ou entre amis sur le même téléphone, reprise d'une partie sauvegardée, accès au jeu en ligne et aux règles, choix du thème et des sons.
+- `/partie/locale` et `/partie/en-ligne` : la même page (`partie.page.ts`) avec deux contrôleurs.
+- `/en-ligne` : créer un salon (2 à 4 places) ou rejoindre avec un code.
+- `/regles` : règles expliquées.
 
-1. Vérifier que « SenLudo » est libre sur Google Play, l'App Store et à l'INPI ; réserver le nom de domaine si besoin.
-2. Icône et écran de démarrage (`@capacitor/assets`) à partir du logo.
-3. Déployer le serveur (hébergeur acceptant les WebSockets) et mettre son adresse dans `environment.prod.ts`.
-4. Projets natifs : `npx cap add android`, `npx cap add ios`, essais sur de vrais téléphones.
-5. Publication : comptes développeur Google Play et Apple, politique de confidentialité, fiches des stores.
-6. Améliorations possibles : sons, niveau de difficulté du bot, classement après le premier gagnant.
+### Architecture de la partie
+- `ControleurPartie` (classe abstraite) : état affiché, file d'animations (dé, déplacement case par case), messages, sons, vibrations, coup automatique.
+- `PartieLocaleService` : tout se passe sur le téléphone ; fait jouer les bots, sauvegarde la partie dans `localStorage` (`ludo-senegal.partie-locale`) pour la reprendre.
+- `PartieEnLigneService` : envoie les actions au serveur et anime les mises à jour reçues ; reprend la session après coupure grâce à un jeton (`ludo-senegal.session-en-ligne`).
+- `PlateauComponent` : plateau SVG, pions jouables mis en avant, destinations possibles, liste de choix quand plusieurs coups partent du même pion. Un pion avec un seul coup se joue d'un tap.
 
-## 10. Questions encore ouvertes
+### Interface
+- Thème clair, sombre ou celui du système (`ThemeService`, clé `ludo-senegal.theme`), barres système adaptées sur mobile.
+- Sons générés (dé, pas, sortie, capture, arrivée, perte, victoire) activables (`SonsService`, clé `ludo-senegal.sons`).
+- Cartes joueurs dans les coins, à côté de chaque base ; compteur de pions arrivés.
+- En ligne : chrono du tour visible, bouton Quitter avec confirmation, retour à l'écran en ligne si on est exclu.
+- Écran de victoire avec confettis, Rejouer ou Accueil.
+- Orientation portrait, icône et écran de démarrage générés depuis `app/assets/sources/`.
+
+## 9. Serveur en ligne
+
+- Salons à code de 5 caractères, 2 à 4 places (à 2 : rouge contre jaune). L'hôte démarre, avec ou sans bots pour compléter.
+- Le serveur lance le dé et valide chaque coup avec le moteur.
+- Délais : 5 s pour lancer, 10 s pour choisir un coup ; passé ce délai, le serveur joue à la place du joueur. Après 3 tours d'affilée joués à sa place, le joueur est exclu et un bot le remplace. Un joueur qui quitte ne peut pas revenir.
+- Jeton de reconnexion par joueur. Salons supprimés après 2 h (10 min s'ils n'ont pas démarré).
+- Sécurité : CORS fermé en production, plafond de 500 salons, limite de 40 actions par 10 s, messages bornés, messages d'erreur neutres. Détail dans `serveur/README.md`.
+- Render en offre gratuite : le serveur s'endort, son réveil peut prendre jusqu'à une minute (l'app attend 75 s et affiche un message).
+
+## 10. Tests
+
+| Partie | Commande | Contenu |
+|---|---|---|
+| `moteur` | `npm test`, `npm run typecheck` | 127 tests : règles (44, dont coup automatique), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
+| `app` | `npm test` | 14 tests : géométrie du plateau, libellés des choix, configuration de l'accueil |
+| `serveur` | `npm test` | 28 tests : limiteur, logique des salons, intégration Socket.IO avec de vrais clients |
+
+## 11. Historique des étapes
+
+1. Moteur de règles du Ludo sénégalais, avec bot et tests.
+2. Serveur de parties en ligne (Node + Socket.IO) qui réutilise le moteur.
+3. Application Ionic : plateau, partie locale, bots, jeu en ligne, interface SenLudo.
+4. Projet Android (icône, démarrage, configuration), puis déploiement du serveur sur Render.
+5. Projet iOS (icône, démarrage, équipe de développement pour la signature).
+6. Protection du serveur (débit, plafond de salons, CORS).
+7. Délais de jeu en ligne, exclusion des inactifs, chrono du tour, bouton Quitter.
+8. Thème clair et sombre au choix.
+9. Niveaux du bot : Facile, Normal, Difficile ; sons.
+10. Coup automatique quand le joueur n'a pas de vrai choix.
+
+## 12. Prochaines étapes
+
+1. Essais sur de vrais téléphones Android et iPhone, y compris un Android d'entrée de gamme (performance du plateau SVG).
+2. Vérifier que « SenLudo » est libre sur Google Play, l'App Store et à l'INPI.
+3. Politique de confidentialité, comptes développeur, fiches des stores, publication.
+
+### Idées d'amélioration discutées (non commencées)
+- Fluidité : vitesse d'animation réglable, lancer automatique optionnel, écran de réglages regroupé, écran toujours allumé.
+- Compréhension : tutoriel interactif, messages qui expliquent un coup impossible ou des dés perdus, historique du tour.
+- En ligne : partage du code de salon par la feuille de partage native, revanche en un tap, phrases rapides, notification de tour, indicateur de connexion.
+- Accessibilité : pions plus grands, repères pour daltoniens, langue wolof.
+- Rétention : statistiques, classement après le premier gagnant, défi quotidien.
+
+### Monétisation envisagée
+Contraintes d'Idrissa : **gratuit pour le joueur et sans création de compte**.
+- Google AdMob via `@capacitor-community/admob`, avec consentement RGPD (Google UMP) et App Tracking Transparency sur iOS.
+- Pub récompensée (au choix du joueur) pour débloquer des apparences (pions, plateaux, dés). Déblocages stockés en local.
+- Interstitiel uniquement entre deux parties, à faible fréquence, jamais pendant un tour ni en ligne pendant le chrono. Pas de bannière sur le plateau.
+- Achat facultatif « Sans pub », lié au compte du store (bouton Restaurer, pas de compte SenLudo).
+- Plus tard : médiation publicitaire, sponsoring local.
+- Ordre conseillé : publier d'abord sans pub, puis ajouter les apparences et la pub récompensée.
+
+## 13. Questions encore ouvertes
 
 - Faut-il continuer la partie après le premier gagnant pour établir un classement ?
 - Les parties à 3 joueurs sont-elles jouées, et avec quelles couleurs ? (en ligne : rouge, vert, jaune pour l'instant)
 - Faut-il un mode « règles classiques » en plus des règles sénégalaises ?
+- Le coup automatique doit-il aussi jouer un pion unique qui a plusieurs valeurs (par exemple 6 et 4) ?

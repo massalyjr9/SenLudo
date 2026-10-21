@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cheminCoup,
   cleCoup,
+  coupAutomatique,
   coupsPossibles,
   creerPartie,
   jouer,
@@ -339,5 +340,35 @@ describe('Fin de partie', () => {
     expect(fin.evenement).toEqual({ type: 'VICTOIRE', couleur: 'ROUGE' });
     expect(coupsPossibles(fin)).toEqual([]);
     expect(() => lancerDe(fin, 3)).toThrow();
+  });
+});
+
+describe('Coup automatique', () => {
+  it('sort seul un pion quand tous sont en base, puis laisse choisir la suite (6, 6, 3)', () => {
+    const etat = lancerSerie([6, 6, 3]);
+    const coup = coupAutomatique(etat, () => 0.6);
+    expect(coup?.type).toBe('SORTIR');
+    expect(coup?.pionId).toBe('ROUGE-2');
+    const apres = jouer(etat, coup!);
+    expect(apres.des).toEqual([6, 3]);
+    expect(coupAutomatique(apres)).toBeNull();
+  });
+
+  it('joue seul le dernier pion quand il n’a qu’un coup', () => {
+    const etat = position({
+      pions: { 'ROUGE-0': arrive(), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': piste(10) },
+      des: [4],
+    });
+    expect(coupAutomatique(etat)).toMatchObject({ type: 'AVANCER', pionId: 'ROUGE-3', des: [4] });
+  });
+
+  it('traite deux pions d’un même blocage comme interchangeables', () => {
+    const etat = position({ pions: { 'ROUGE-0': piste(10), 'ROUGE-1': piste(10) }, des: [3] });
+    expect(coupAutomatique(etat)?.destination).toEqual(piste(13));
+  });
+
+  it('laisse choisir dès que deux coups mènent à des résultats différents', () => {
+    expect(coupAutomatique(position({ pions: { 'ROUGE-0': piste(10), 'ROUGE-1': piste(20) }, des: [3] }))).toBeNull();
+    expect(coupAutomatique(position({ pions: { 'ROUGE-0': piste(10) }, des: [6, 4] }))).toBeNull();
   });
 });
