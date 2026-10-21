@@ -1,4 +1,4 @@
-import { Coup, Couleur, Evenement } from 'ludo-senegal-moteur';
+import { Coup, Couleur, Evenement, entreeMaison } from 'ludo-senegal-moteur';
 
 export const NOMS_COULEURS: Readonly<Record<Couleur, string>> = {
   ROUGE: 'Rouge',
@@ -28,6 +28,10 @@ export function libelleCoup(coup: Coup, couleurPion: Couleur, autres: Coup[] = [
     case 'LIBERER':
       return `Libérer (${valeur})`;
     case 'RECULER':
+      // Son propre pion qui redescend du haut de sa maison, ou un intrus qui recule chez l'adversaire.
+      if (coup.destination.type === 'PISTE' && coup.destination.case === entreeMaison(couleurPion)) {
+        return `Redescendre de 5 cases (${valeur})${capture}`;
+      }
       return `Reculer (${valeur})${capture}`;
     case 'ECRASER':
       return `Écraser le blocage (${valeur})`;

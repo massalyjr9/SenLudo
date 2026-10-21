@@ -55,7 +55,7 @@ Le règlement complet est dans `moteur/REGLES.md`. Tous les choix par défaut on
 - une capture faite avec une valeur autre que 6, ou un pion arrivé au centre (omé), donne une relance, prise après les valeurs restantes du tour ;
 - on ne peut pas sortir de sa base si un blocage adverse occupe sa case de départ.
 
-**Coup automatique** (ajouté en dernier) : quand tous les coups possibles reviennent au même, le jeu joue à la place du joueur humain après 0,4 s. Exemple : tous les pions en base et la série 6, 6, 3 : un pion est sorti tout seul (tiré au hasard, les pions en base sont interchangeables), puis le joueur choisit pour le 6 et le 3. Deux coups sont équivalents s'ils ont le même type, la même case de départ, les mêmes dés et la même destination. Dès qu'il existe un vrai choix (même un seul pion avec 6 et 4, car l'ordre peut compter), le joueur décide.
+**Coup automatique** (ajouté en dernier) : quand tous les coups possibles reviennent au même, le jeu joue à la place du joueur humain après 0,4 s. Exemple : tous les pions en base et la série 6, 6, 3 : un pion est sorti tout seul (tiré au hasard, les pions en base sont interchangeables), puis le joueur choisit pour le 6 et le 3. Deux coups sont équivalents s'ils ont le même type, la même case de départ, les mêmes dés et la même destination. Sinon, le jeu explore toutes les façons de finir le tour : si elles mènent toutes au même résultat (positions, relance, joueur suivant), il joue aussi seul. Exemple : un dernier pion avec 6 puis 3 avance de 9 sans clic. Dès que l'ordre change quelque chose (une capture en chemin, une entrée dans la maison), le joueur décide.
 
 ## 6. Modèle du plateau
 
@@ -196,7 +196,5 @@ Contraintes d'Idrissa : **gratuit pour le joueur et sans création de compte**.
 
 ## 13. Questions encore ouvertes
 
-- Faut-il continuer la partie après le premier gagnant pour établir un classement ?
 - Les parties à 3 joueurs sont-elles jouées, et avec quelles couleurs ? (en ligne : rouge, vert, jaune pour l'instant)
 - Faut-il un mode « règles classiques » en plus des règles sénégalaises ?
-- Le coup automatique doit-il aussi jouer un pion unique qui a plusieurs valeurs (par exemple 6 et 4) ?

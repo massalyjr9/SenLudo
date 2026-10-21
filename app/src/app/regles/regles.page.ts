@@ -101,6 +101,7 @@ export class ReglesPage {
       points: [
         'Devant ta maison, tu choisis : rentrer ou refaire un tour.',
         'Il faut le nombre exact pour arriver au centre.',
+        'À un pas du centre, un 6 te fait redescendre de 5 cases, jusqu’à l’entrée de ta maison. De là, tu peux rentrer à nouveau ou refaire un tour.',
         'Tu peux entrer chez un adversaire pour capturer un pion. Ton pion devient intrus : il recule d’une case à chaque 6 jusqu’à ressortir.',
       ],
     },

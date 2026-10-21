@@ -294,11 +294,11 @@ describe('Arrivée devant la maison', () => {
 
   it('les valeurs qui ne peuvent plus servir sont perdues', () => {
     const etat = position({
-      pions: { 'ROUGE-0': maison('ROUGE', 3), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': arrive() },
-      des: [6, 2],
+      pions: { 'ROUGE-0': maison('ROUGE', 2), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': arrive() },
+      des: [6, 1],
     });
     const apres = jouer(etat, coupsPossibles(etat)[0]);
-    expect(positionDe(apres, 'ROUGE-0')).toEqual(maison('ROUGE', 5));
+    expect(positionDe(apres, 'ROUGE-0')).toEqual(maison('ROUGE', 3));
     expect(apres.evenement).toEqual({ type: 'DES_PERDUS', couleur: 'ROUGE' });
     expect(joueurActif(apres)).toBe('VERT');
   });
@@ -391,9 +391,62 @@ describe('Coup automatique', () => {
     expect(coupAutomatique(etat)?.destination).toEqual(piste(13));
   });
 
+  it('joue seul le dernier pion quand l’ordre des valeurs ne change rien (6 puis 3)', () => {
+    const etat = position({
+      pions: { 'ROUGE-0': arrive(), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': piste(10) },
+      des: [6, 3],
+    });
+    const coup = coupAutomatique(etat);
+    expect(coup?.pionId).toBe('ROUGE-3');
+    const fin = jouer(jouer(etat, coup!), coupAutomatique(jouer(etat, coup!))!);
+    expect(positionDe(fin, 'ROUGE-3')).toEqual(piste(19));
+  });
+
+  it('joue seul l’unique pion sorti quand les autres sont en base et que le dé n’a pas fait 6', () => {
+    const etat = position({ pions: { 'ROUGE-0': piste(10) }, des: [4] });
+    expect(coupAutomatique(etat)).toMatchObject({ pionId: 'ROUGE-0', destination: piste(14) });
+  });
+
+  it('laisse choisir si l’ordre change le résultat (une capture en chemin)', () => {
+    const etat = position({
+      pions: { 'ROUGE-0': arrive(), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': piste(10), 'VERT-0': piste(13) },
+      des: [6, 3],
+    });
+    expect(coupAutomatique(etat)).toBeNull();
+  });
+
   it('laisse choisir dès que deux coups mènent à des résultats différents', () => {
     expect(coupAutomatique(position({ pions: { 'ROUGE-0': piste(10), 'ROUGE-1': piste(20) }, des: [3] }))).toBeNull();
     expect(coupAutomatique(position({ pions: { 'ROUGE-0': piste(10) }, des: [6, 4] }))).toBeNull();
+  });
+});
+
+describe('À un pas du centre', () => {
+  it('un 6 fait redescendre le pion de 5 pas, sur la case d’entrée de sa maison', () => {
+    const etat = position({ pions: { 'ROUGE-0': maison('ROUGE', 5) }, des: [6, 1] });
+    const recul = trouver(coupsPossibles(etat), (c) => c.type === 'RECULER');
+    expect(recul).toMatchObject({ pionId: 'ROUGE-0', des: [6], destination: piste(50) });
+    expect(cheminCoup(etat, recul)).toEqual([maison('ROUGE', 4), maison('ROUGE', 3), maison('ROUGE', 2), maison('ROUGE', 1), piste(50)]);
+    // Avec le 1, il peut aussi aller au centre.
+    expect(trouver(coupsPossibles(etat), (c) => c.des[0] === 1).destination).toEqual(arrive());
+  });
+
+  it('redescendu, il peut rentrer dans sa maison ou refaire un tour avec la valeur suivante', () => {
+    const etat = position({ pions: { 'ROUGE-0': maison('ROUGE', 5) }, des: [6, 3] });
+    const apres = jouer(etat, trouver(coupsPossibles(etat), (c) => c.type === 'RECULER'));
+    const destinations = coupsPossibles(apres).map((c) => c.destination);
+    expect(destinations).toContainEqual(maison('ROUGE', 3));
+    expect(destinations).toContainEqual(piste(1));
+  });
+
+  it('capture le pion adverse posé sur la case d’entrée', () => {
+    const etat = position({ pions: { 'ROUGE-0': maison('ROUGE', 5), 'VERT-0': piste(50) }, des: [6, 2] });
+    expect(trouver(coupsPossibles(etat), (c) => c.type === 'RECULER').captures).toEqual(['VERT-0']);
+  });
+
+  it('plus bas dans la maison, un 6 ne fait pas reculer', () => {
+    const etat = position({ pions: { 'ROUGE-0': maison('ROUGE', 4) }, des: [6, 2] });
+    expect(coupsPossibles(etat).some((c) => c.type === 'RECULER')).toBe(false);
   });
 });
 

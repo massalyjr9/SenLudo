@@ -17,7 +17,7 @@
 
 6. Il faut un 6 pour sortir un pion de sa base sur sa case de départ.
 7. Un pion avance exactement du nombre de cases de la valeur choisie.
-8. Il faut le nombre exact pour arriver au centre (omé). Un pion arrivé au centre donne une relance, prise une fois toutes les valeurs du tour jouées, sauf si c'était le dernier pion du joueur.
+8. Il faut le nombre exact pour arriver au centre (omé). Un pion arrivé au centre donne une relance, prise une fois toutes les valeurs du tour jouées, sauf si c'était le dernier pion du joueur. Un pion à un pas du centre (dernière case de sa maison) qui joue un 6 redescend de 5 pas, sur la case d'entrée de sa maison ; il peut ensuite rentrer à nouveau ou refaire un tour.
 
 ## Capture et prison
 

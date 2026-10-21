@@ -1,4 +1,5 @@
 import {
+  LONGUEUR_MAISON,
   MAX_SIX,
   PIONS_PAR_JOUEUR,
   caseDepart,
@@ -6,6 +7,7 @@ import {
   casesSuivantes,
   cleCase,
   cleePosition,
+  entreeMaison,
   progression,
 } from './plateau.js';
 import type { Coup, Couleur, EtatPartie, Pion, Position } from './types.js';
@@ -225,6 +227,14 @@ function coupsDuPion(etat: EtatPartie, pion: Pion): Coup[] {
         }
         return coups;
       }
+      // À un pas du centre, un 6 fait redescendre le pion de 5 pas, sur la case d'entrée de sa maison.
+      if (position.pas === LONGUEUR_MAISON && nombreDeSix > 0) {
+        const destination: Position = { type: 'PISTE', case: entreeMaison(pion.couleur) };
+        const adversaires = adversairesSur(etat, destination, pion.couleur);
+        if (adversaires.length < 2) {
+          coups.push({ type: 'RECULER', pionId: pion.id, des: [6], destination, captures: adversaires.map((p) => p.id) });
+        }
+      }
       break;
 
     case 'PISTE':
@@ -270,9 +280,12 @@ export function cleCoup(coup: Coup): string {
 }
 
 /**
- * Coup à jouer sans demander au joueur, quand il n'a pas de vrai choix : tous les coups possibles
- * reviennent au même (par exemple sortir l'un des pions en base, qui sont interchangeables).
- * Le pion est alors tiré au hasard parmi les pions équivalents. Renvoie null s'il y a un choix à faire.
+ * Coup à jouer sans demander au joueur, quand il n'a pas de vrai choix. Deux cas :
+ * - tous les coups possibles reviennent au même (par exemple sortir l'un des pions en base,
+ *   qui sont interchangeables) : le pion est tiré au hasard parmi les pions équivalents ;
+ * - quel que soit l'ordre choisi, le tour finit de la même façon (par exemple un dernier pion
+ *   avec 6 puis 3 : il avance de 9 dans tous les cas).
+ * Renvoie null s'il y a un choix à faire.
  */
 export function coupAutomatique(etat: EtatPartie, aleatoire: () => number = Math.random): Coup | null {
   const coups = coupsPossibles(etat);
@@ -281,8 +294,36 @@ export function coupAutomatique(etat: EtatPartie, aleatoire: () => number = Math
   const equivalence = (coup: Coup) =>
     `${coup.type}|${cleePosition(depart(coup))}|${coup.des.join(',')}|${cleePosition(coup.destination)}`;
   const reference = equivalence(coups[0]);
-  if (coups.some((c) => equivalence(c) !== reference)) return null;
-  return coups[Math.floor(aleatoire() * coups.length)];
+  if (coups.every((c) => equivalence(c) === reference)) return coups[Math.floor(aleatoire() * coups.length)];
+
+  const fins = new Set<string>();
+  const budget = { restant: LIMITE_EXPLORATION };
+  if (!explorerFinsDuTour(etat, joueurActif(etat), fins, budget) || fins.size !== 1) return null;
+  return coups[0];
+}
+
+/** Au-delà de ce nombre de positions explorées, on considère que le joueur a un vrai choix. */
+const LIMITE_EXPLORATION = 2000;
+
+/** Résultat d'un tour, sans tenir compte des numéros de pions (deux pions d'une couleur sont interchangeables). */
+function cleFinDeTour(etat: EtatPartie): string {
+  const pions = etat.pions.map((p) => `${p.couleur}:${cleePosition(p.position)}`).sort().join(',');
+  return `${pions}|${etat.tour}|${etat.phase}|${etat.relance}|${etat.classement.join(',')}`;
+}
+
+/** Ajoute à `fins` toutes les façons dont le tour peut finir. Renvoie false si l'exploration est trop longue. */
+function explorerFinsDuTour(etat: EtatPartie, couleur: Couleur, fins: Set<string>, budget: { restant: number }): boolean {
+  if (--budget.restant < 0) return false;
+  if (etat.phase !== 'JOUER' || joueurActif(etat) !== couleur) {
+    fins.add(cleFinDeTour(etat));
+    return true;
+  }
+  for (const coup of coupsPossibles(etat)) {
+    if (!explorerFinsDuTour(jouer(etat, coup), couleur, fins, budget)) return false;
+    // Deux fins différentes : le joueur a un vrai choix, inutile de chercher plus loin.
+    if (fins.size > 1) return true;
+  }
+  return true;
 }
 
 /**
@@ -290,9 +331,15 @@ export function coupAutomatique(etat: EtatPartie, aleatoire: () => number = Math
  * Sert à animer le déplacement case par case.
  */
 export function cheminCoup(etat: EtatPartie, coup: Coup): Position[] {
-  if (coup.type !== 'AVANCER') return [coup.destination];
   const pion = etat.pions.find((p) => p.id === coup.pionId);
   if (!pion) return [coup.destination];
+  const position = pion.position;
+  if (coup.type === 'RECULER' && position.type === 'MAISON' && position.couleur === pion.couleur) {
+    // Redescente depuis le haut de sa maison : case par case jusqu'à l'entrée.
+    const couloir = Array.from({ length: position.pas - 1 }, (_, i): Position => ({ ...position, pas: position.pas - 1 - i }));
+    return [...couloir, coup.destination];
+  }
+  if (coup.type !== 'AVANCER') return [coup.destination];
   const cible = cleePosition(coup.destination);
   const trajet = trajetsAvancer(etat, pion, coup.des[0]).find(
     (t) => cleePosition(t.chemin[t.chemin.length - 1]) === cible,
