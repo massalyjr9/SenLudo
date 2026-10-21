@@ -2,7 +2,7 @@ import { Signal, computed, inject, signal } from '@angular/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Coup, Couleur, EtatPartie, Position, cheminCoup, coupAutomatique, joueurActif } from 'ludo-senegal-moteur';
 import { SonsService } from '../partage/sons.service';
-import { NOMS_COULEURS, messageEvenement } from './libelles';
+import { NOMS_COULEURS } from './libelles';
 
 export type TypeJoueur = 'HUMAIN' | 'BOT' | 'DISTANT';
 
@@ -18,7 +18,6 @@ export interface JoueurPartie {
 
 const DUREE_LANCER = 650;
 const DUREE_PAS = 140;
-const DUREE_MESSAGE = 2200;
 /** Pause avant un coup joué à la place du joueur, pour qu'il voie ce qui se passe. */
 const DELAI_AUTOMATIQUE = 400;
 
@@ -39,7 +38,6 @@ export abstract class ControleurPartie {
   readonly surcharges = signal<Record<string, Position>>({});
   readonly deEnRoulement = signal(false);
   readonly faceDe = signal(6);
-  readonly message = signal<string | null>(null);
   readonly animationEnCours = signal(false);
 
   /** Couleurs que cet appareil a le droit de jouer. */
@@ -64,7 +62,6 @@ export abstract class ControleurPartie {
 
   private readonly sons = inject(SonsService);
   private file: Promise<void> = Promise.resolve();
-  private minuterieMessage: ReturnType<typeof setTimeout> | null = null;
 
   abstract lancer(): void;
   abstract jouer(coup: Coup): void;
@@ -127,14 +124,11 @@ export abstract class ControleurPartie {
     const avant = this.etat();
     this.etat.set(suivant);
     this.animationEnCours.set(false);
+    // Pas de message à l'écran : il gênait le joueur suivant. Seul un son signale l'évènement.
     const evenement = suivant.evenement;
-    if (evenement) {
-      const rang = suivant.classement.indexOf(evenement.couleur) + 1;
-      this.afficherMessage(messageEvenement(evenement, this.nomDe(evenement.couleur), rang));
-      // Une relance suit une capture ou une arrivée, dont le son vient d'être joué.
-      if (evenement.type !== 'RELANCE') {
-        this.sons.jouer(evenement.type === 'VICTOIRE' ? 'VICTOIRE' : evenement.type === 'CLASSE' ? 'ARRIVEE' : 'PERDU');
-      }
+    // Une relance suit une capture ou une arrivée, dont le son vient d'être joué.
+    if (evenement && evenement.type !== 'RELANCE') {
+      this.sons.jouer(evenement.type === 'VICTOIRE' ? 'VICTOIRE' : evenement.type === 'CLASSE' ? 'ARRIVEE' : 'PERDU');
     }
     this.apresChangement(suivant);
     // Seulement quand on voit la partie se terminer, pas en retrouvant une partie déjà finie.
@@ -157,12 +151,6 @@ export abstract class ControleurPartie {
 
   /** Appelé une fois, quand la partie affichée vient de se terminer. */
   protected surFinDePartie(_etat: EtatPartie): void {}
-
-  afficherMessage(texte: string) {
-    this.message.set(texte);
-    if (this.minuterieMessage) clearTimeout(this.minuterieMessage);
-    this.minuterieMessage = setTimeout(() => this.message.set(null), DUREE_MESSAGE);
-  }
 }
 
 function vibrer(style: ImpactStyle = ImpactStyle.Light) {

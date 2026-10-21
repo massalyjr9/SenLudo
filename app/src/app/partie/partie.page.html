@@ -62,10 +62,6 @@
       </div>
     </div>
 
-    @if (partie().message(); as message) {
-      <div class="message" role="status">{{ message }}</div>
-    }
-
     @if (etat.phase === 'TERMINEE' && etat.gagnant) {
       <div class="fin">
         @for (c of confettis; track $index) {

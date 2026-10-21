@@ -78,30 +78,6 @@
   min-height: 72px;
 }
 
-.message {
-  position: fixed;
-  left: 50%;
-  top: 42%;
-  z-index: 10;
-  max-width: calc(100% - 48px);
-  padding: 14px 20px;
-  border: 2px solid var(--ludo-or);
-  border-radius: 20px;
-  background: var(--ludo-voile);
-  box-shadow: 0 12px 30px rgb(0 0 0 / 45%);
-  font-size: 18px;
-  font-weight: 700;
-  text-align: center;
-  transform: translate(-50%, -50%);
-  animation: apparaitre 250ms ease-out;
-  pointer-events: none;
-}
-
-@keyframes apparaitre {
-  from { opacity: 0; transform: translate(-50%, -40%) scale(0.9); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-}
-
 .fin {
   position: fixed;
   inset: 0;
@@ -205,7 +181,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .message, .fin, .fin-carte { animation: none; }
+  .fin, .fin-carte { animation: none; }
   .chrono-barre { transition: none; }
   .confetti { display: none; }
 }

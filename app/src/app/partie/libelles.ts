@@ -1,4 +1,4 @@
-import { Coup, Couleur, Evenement, entreeMaison } from 'ludo-senegal-moteur';
+import { Coup, Couleur, entreeMaison } from 'ludo-senegal-moteur';
 
 export const NOMS_COULEURS: Readonly<Record<Couleur, string>> = {
   ROUGE: 'Rouge',
@@ -57,22 +57,4 @@ export function libelleCoup(coup: Coup, couleurPion: Couleur, autres: Coup[] = [
 /** « 1er », « 2e », « 3e »… */
 export function rangTexte(rang: number): string {
   return rang === 1 ? '1er' : `${rang}e`;
-}
-
-/** `rang` : place du joueur dans le classement, pour un joueur qui vient de finir sa course. */
-export function messageEvenement(evenement: Evenement, nom: string, rang = 0): string {
-  switch (evenement.type) {
-    case 'SIX_PERDUS':
-      return `${nom} a fait six 6 : ils sont perdus.`;
-    case 'DES_PERDUS':
-      return `${nom} ne peut plus jouer : valeurs perdues.`;
-    case 'VICTOIRE':
-      return `${nom} a gagné !`;
-    case 'CLASSE':
-      return `${nom} termine ${rangTexte(rang)}.`;
-    case 'DISQUALIFIE':
-      return `${nom} est disqualifié.`;
-    case 'RELANCE':
-      return `${nom} relance le dé !`;
-  }
 }
