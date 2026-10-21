@@ -17,14 +17,14 @@
 
 6. Il faut un 6 pour sortir un pion de sa base sur sa case de départ.
 7. Un pion avance exactement du nombre de cases de la valeur choisie.
-8. Il faut le nombre exact pour arriver au centre.
+8. Il faut le nombre exact pour arriver au centre (omé). Un pion arrivé au centre donne une relance, prise une fois toutes les valeurs du tour jouées, sauf si c'était le dernier pion du joueur.
 
 ## Capture et prison
 
 9. On capture en tombant pile sur un pion adverse, sur n'importe quelle case. Il n'y a pas de case protégée, pas même la case de départ.
 10. Le pion capturé devient prisonnier dans la base de celui qui l'a capturé.
 11. Avec un 6, son propriétaire peut le libérer au lieu de jouer un autre pion. Le pion libéré revient dans sa propre base, et il faut un autre 6 pour le faire sortir.
-12. Une capture ne donne pas de relance.
+12. Une capture faite avec une valeur autre que 6 donne une relance, prise une fois toutes les valeurs du tour jouées. Une capture faite avec un 6 n'en donne pas de plus, puisque le 6 fait déjà relancer.
 
 ## Blocage
 

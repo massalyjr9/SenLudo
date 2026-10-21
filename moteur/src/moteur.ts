@@ -34,6 +34,7 @@ export function creerPartie(joueurs: Couleur[]): EtatPartie {
     tour: 0,
     phase: 'LANCER',
     des: [],
+    relance: false,
     gagnant: null,
     classement: [],
     disqualifies: [],
@@ -81,7 +82,7 @@ function passerLaMain(etat: EtatPartie): EtatPartie {
   do {
     tour = (tour + 1) % etat.joueurs.length;
   } while (!enCourse.includes(etat.joueurs[tour]) && tour !== etat.tour);
-  return { ...etat, tour, phase: 'LANCER', des: [] };
+  return { ...etat, tour, phase: 'LANCER', des: [], relance: false };
 }
 
 /** La partie s'arrête quand il ne reste qu'un joueur en course : il prend la place suivante. */
@@ -326,7 +327,8 @@ export function jouer(etat: EtatPartie, coup: Coup): EtatPartie {
   });
 
   const des = retirerDes(etat.des, autorise.des);
-  const apres: EtatPartie = { ...etat, pions, des, evenement: null };
+  const relance = etat.relance || donneRelance(autorise);
+  const apres: EtatPartie = { ...etat, pions, des, relance, evenement: null };
 
   const fini = pions.filter((p) => p.couleur === couleur).every((p) => p.position.type === 'ARRIVE');
   if (fini) {
@@ -339,9 +341,17 @@ export function jouer(etat: EtatPartie, coup: Coup): EtatPartie {
     });
   }
 
+  if (des.length > 0 && coupsPossibles(apres).length > 0) return apres;
+  if (relance) return { ...apres, phase: 'LANCER', des: [], relance: false, evenement: { type: 'RELANCE', couleur } };
   if (des.length === 0) return passerLaMain(apres);
-  if (coupsPossibles(apres).length === 0) {
-    return passerLaMain({ ...apres, evenement: { type: 'DES_PERDUS', couleur } });
-  }
-  return apres;
+  return passerLaMain({ ...apres, evenement: { type: 'DES_PERDUS', couleur } });
+}
+
+/**
+ * Un pion arrivé au centre, ou une capture faite avec une valeur autre que 6, fait relancer
+ * une fois toutes les valeurs jouées. Un 6 fait déjà relancer de lui-même.
+ */
+function donneRelance(coup: Coup): boolean {
+  if (coup.destination.type === 'ARRIVE') return true;
+  return coup.captures.length > 0 && coup.des.some((valeur) => valeur !== 6);
 }

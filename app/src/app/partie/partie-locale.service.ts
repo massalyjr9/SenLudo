@@ -76,9 +76,14 @@ export class PartieLocaleService extends ControleurPartie {
     this.joueurs.set(sauvegarde.joueurs);
     this.niveau = sauvegarde.niveau ?? 'NORMAL';
     this.active = true;
-    // Les sauvegardes d'avant le classement n'ont ni classement ni disqualifiés.
+    // Les sauvegardes plus anciennes n'ont ni classement, ni disqualifiés, ni relance.
     const etat = sauvegarde.etat;
-    this.afficherEtat({ ...etat, classement: etat.classement ?? [], disqualifies: etat.disqualifies ?? [] });
+    this.afficherEtat({
+      ...etat,
+      relance: etat.relance ?? false,
+      classement: etat.classement ?? [],
+      disqualifies: etat.disqualifies ?? [],
+    });
     return true;
   }
 

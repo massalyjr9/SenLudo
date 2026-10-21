@@ -71,6 +71,7 @@ export class ReglesPage {
       points: [
         'Chaque 6 fait relancer. La série s’arrête au premier dé qui n’est pas un 6.',
         'Six 6 d’affilée : tout est perdu et la main passe.',
+        'Tu relances aussi après avoir amené un pion au centre (omé), ou capturé un pion avec un autre chiffre que 6. Tu joues d’abord tes valeurs restantes.',
         'Tu répartis ensuite les valeurs entre tes pions, dans l’ordre que tu veux.',
         'Si un coup est possible, tu dois le jouer.',
       ],

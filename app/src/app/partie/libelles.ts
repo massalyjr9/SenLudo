@@ -68,5 +68,7 @@ export function messageEvenement(evenement: Evenement, nom: string, rang = 0): s
       return `${nom} termine ${rangTexte(rang)}.`;
     case 'DISQUALIFIE':
       return `${nom} est disqualifié.`;
+    case 'RELANCE':
+      return `${nom} relance le dé !`;
   }
 }

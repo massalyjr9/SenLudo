@@ -52,7 +52,7 @@ Le règlement complet est dans `moteur/REGLES.md`. Tous les choix par défaut on
 - un blocage ne gêne que les adversaires : ses propres pions peuvent le traverser ou s'y ajouter ;
 - on est obligé de jouer si un coup est possible, les valeurs qui ne peuvent plus servir sont perdues ;
 - le propriétaire d'une maison peut capturer l'intrus qui s'y trouve, un intrus qui recule sur un pion adverse le capture ;
-- une capture ne donne pas de relance ;
+- une capture faite avec une valeur autre que 6, ou un pion arrivé au centre (omé), donne une relance, prise après les valeurs restantes du tour ;
 - on ne peut pas sortir de sa base si un blocage adverse occupe sa case de départ.
 
 **Coup automatique** (ajouté en dernier) : quand tous les coups possibles reviennent au même, le jeu joue à la place du joueur humain après 0,4 s. Exemple : tous les pions en base et la série 6, 6, 3 : un pion est sorti tout seul (tiré au hasard, les pions en base sont interchangeables), puis le joueur choisit pour le 6 et le 3. Deux coups sont équivalents s'ils ont le même type, la même case de départ, les mêmes dés et la même destination. Dès qu'il existe un vrai choix (même un seul pion avec 6 et 4, car l'ordre peut compter), le joueur décide.

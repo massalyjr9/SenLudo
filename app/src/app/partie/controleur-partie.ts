@@ -130,7 +130,10 @@ export abstract class ControleurPartie {
     if (evenement) {
       const rang = suivant.classement.indexOf(evenement.couleur) + 1;
       this.afficherMessage(messageEvenement(evenement, this.nomDe(evenement.couleur), rang));
-      this.sons.jouer(evenement.type === 'VICTOIRE' ? 'VICTOIRE' : evenement.type === 'CLASSE' ? 'ARRIVEE' : 'PERDU');
+      // Une relance suit une capture ou une arrivée, dont le son vient d'être joué.
+      if (evenement.type !== 'RELANCE') {
+        this.sons.jouer(evenement.type === 'VICTOIRE' ? 'VICTOIRE' : evenement.type === 'CLASSE' ? 'ARRIVEE' : 'PERDU');
+      }
     }
     this.apresChangement(suivant);
     this.jouerSiSansChoix(suivant);

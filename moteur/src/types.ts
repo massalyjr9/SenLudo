@@ -25,8 +25,11 @@ export interface Coup {
   captures: string[];
 }
 
-/** VICTOIRE : premier arrivé. CLASSE : un joueur suivant a fini sa course. */
-export type TypeEvenement = 'SIX_PERDUS' | 'DES_PERDUS' | 'VICTOIRE' | 'CLASSE' | 'DISQUALIFIE';
+/**
+ * VICTOIRE : premier arrivé. CLASSE : un joueur suivant a fini sa course.
+ * RELANCE : le joueur relance grâce à une capture ou à un pion arrivé au centre.
+ */
+export type TypeEvenement = 'SIX_PERDUS' | 'DES_PERDUS' | 'VICTOIRE' | 'CLASSE' | 'DISQUALIFIE' | 'RELANCE';
 
 export interface Evenement {
   type: TypeEvenement;
@@ -39,6 +42,8 @@ export interface EtatPartie {
   tour: number;
   phase: Phase;
   des: number[];
+  /** Relance gagnée ce tour-ci, à prendre une fois toutes les valeurs jouées. */
+  relance: boolean;
   /** Premier joueur arrivé. */
   gagnant: Couleur | null;
   /** Joueurs qui ont fini leur course, dans l'ordre d'arrivée. */

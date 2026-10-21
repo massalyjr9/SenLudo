@@ -163,11 +163,31 @@ describe('Capture et prison', () => {
     expect(sortie.captures).toEqual(['VERT-0']);
   });
 
-  it('une capture ne donne pas de relance', () => {
+  it('une capture faite avec une valeur autre que 6 fait relancer', () => {
     const etat = position({ pions: { 'ROUGE-0': piste(27), 'VERT-0': piste(30) }, des: [3] });
     const apres = jouer(etat, coupsDe(coupsPossibles(etat), 'ROUGE-0')[0]);
-    expect(joueurActif(apres)).toBe('VERT');
+    expect(joueurActif(apres)).toBe('ROUGE');
     expect(apres.phase).toBe('LANCER');
+    expect(apres.des).toEqual([]);
+    expect(apres.relance).toBe(false);
+    expect(apres.evenement).toEqual({ type: 'RELANCE', couleur: 'ROUGE' });
+  });
+
+  it('une capture faite avec un 6 ne donne pas de relance en plus', () => {
+    const etat = position({ pions: { 'ROUGE-0': piste(24), 'VERT-0': piste(30) }, des: [6] });
+    const apres = jouer(etat, trouver(coupsPossibles(etat), (c) => c.pionId === 'ROUGE-0' && c.captures.length > 0));
+    expect(joueurActif(apres)).toBe('VERT');
+  });
+
+  it('la relance se prend après avoir joué les valeurs restantes', () => {
+    const etat = position({ pions: { 'ROUGE-0': piste(28), 'ROUGE-1': piste(10), 'VERT-0': piste(30) }, des: [6, 2] });
+    const apresCapture = jouer(etat, trouver(coupsPossibles(etat), (c) => c.pionId === 'ROUGE-0' && c.des[0] === 2));
+    expect(apresCapture.phase).toBe('JOUER');
+    expect(apresCapture.relance).toBe(true);
+    expect(apresCapture.des).toEqual([6]);
+    const fin = jouer(apresCapture, coupsDe(coupsPossibles(apresCapture), 'ROUGE-1')[0]);
+    expect(joueurActif(fin)).toBe('ROUGE');
+    expect(fin.phase).toBe('LANCER');
   });
 
   it('avec un 6, le prisonnier peut être libéré au lieu de jouer un autre pion', () => {
@@ -374,6 +394,34 @@ describe('Coup automatique', () => {
   it('laisse choisir dès que deux coups mènent à des résultats différents', () => {
     expect(coupAutomatique(position({ pions: { 'ROUGE-0': piste(10), 'ROUGE-1': piste(20) }, des: [3] }))).toBeNull();
     expect(coupAutomatique(position({ pions: { 'ROUGE-0': piste(10) }, des: [6, 4] }))).toBeNull();
+  });
+});
+
+describe('Relance après un pion arrivé au centre (omé)', () => {
+  it('arriver au centre avec le nombre exact fait relancer', () => {
+    const etat = position({ pions: { 'ROUGE-0': maison('ROUGE', 2) }, des: [4] });
+    const apres = jouer(etat, coupsDe(coupsPossibles(etat), 'ROUGE-0')[0]);
+    expect(positionDe(apres, 'ROUGE-0')).toEqual(arrive());
+    expect(joueurActif(apres)).toBe('ROUGE');
+    expect(apres.phase).toBe('LANCER');
+    expect(apres.evenement).toEqual({ type: 'RELANCE', couleur: 'ROUGE' });
+  });
+
+  it('la relance tient même si les valeurs restantes sont perdues', () => {
+    const etat = position({ pions: { 'ROUGE-0': maison('ROUGE', 5) }, des: [1, 3] });
+    const apres = jouer(etat, trouver(coupsPossibles(etat), (c) => c.des[0] === 1));
+    expect(joueurActif(apres)).toBe('ROUGE');
+    expect(apres.phase).toBe('LANCER');
+  });
+
+  it('le dernier pion arrivé termine la course : pas de relance', () => {
+    const etat = position({
+      joueurs: ['ROUGE', 'VERT', 'JAUNE'],
+      pions: { 'ROUGE-0': arrive(), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': maison('ROUGE', 5) },
+      des: [1],
+    });
+    const apres = jouer(etat, coupsPossibles(etat)[0]);
+    expect(joueurActif(apres)).toBe('VERT');
   });
 });
 
