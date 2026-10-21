@@ -40,7 +40,7 @@ Un même socket ne garde qu'une place à la fois : créer ou rejoindre un salon 
 - Couleurs attribuées : à 2 joueurs, rouge et jaune (face à face) ; à 3, rouge, vert et jaune ; à 4, toutes.
 - L'hôte démarre la partie, avec ou sans bots pour les places vides.
 - Chaque joueur reçoit un jeton : après une coupure, il reprend sa place avec ce jeton.
-- Si le joueur dont c'est le tour est déconnecté, le bot joue à sa place après 5 secondes.
+- Si le joueur dont c'est le tour ne joue pas à temps (10 s pour lancer, 15 s pour choisir un coup), le serveur joue à sa place.
 - Un salon inactif depuis 2 heures est supprimé.
 
 ## Messages Socket.IO
