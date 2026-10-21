@@ -1,4 +1,4 @@
-import { Injectable, computed } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import {
   COULEURS,
   Coup,
@@ -13,6 +13,7 @@ import {
   lancerDe,
   terminerPartie,
 } from 'ludo-senegal-moteur';
+import { StatistiquesService } from '../partage/statistiques.service';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
 import { NOMS_COULEURS } from './libelles';
 
@@ -40,6 +41,9 @@ export class PartieLocaleService extends ControleurPartie {
   private minuterieBot: ReturnType<typeof setTimeout> | null = null;
   private active = false;
   private niveau: NiveauBot = 'NORMAL';
+  private readonly statistiques = inject(StatistiquesService);
+  /** Heure de début, pour la durée des parties (inconnue pour une partie reprise). */
+  private debut: number | null = null;
 
   /** Recommence une partie avec les mêmes joueurs. */
   rejouer() {
@@ -62,6 +66,8 @@ export class PartieLocaleService extends ControleurPartie {
     });
     this.joueurs.set(joueurs);
     this.active = true;
+    this.debut = Date.now();
+    this.statistiques.envoyer('partie_commencee', { mode: 'locale', ...this.composition() });
     this.afficherEtat(creerPartie(couleurs));
   }
 
@@ -76,6 +82,8 @@ export class PartieLocaleService extends ControleurPartie {
     this.joueurs.set(sauvegarde.joueurs);
     this.niveau = sauvegarde.niveau ?? 'NORMAL';
     this.active = true;
+    this.debut = null;
+    this.statistiques.envoyer('partie_reprise', { mode: 'locale' });
     // Les sauvegardes plus anciennes n'ont ni classement, ni disqualifiés, ni relance.
     const etat = sauvegarde.etat;
     this.afficherEtat({
@@ -89,6 +97,7 @@ export class PartieLocaleService extends ControleurPartie {
 
   /** Abandonne la partie pour de bon : elle ne pourra pas être reprise. */
   abandonner() {
+    if (this.etat()?.phase !== 'TERMINEE') this.statistiques.envoyer('partie_abandonnee', { mode: 'locale', ...this.composition() });
     this.suspendre();
     // Après la fin d'une animation éventuelle, qui sauvegarde encore l'état.
     this.enFile(async () => {
@@ -132,6 +141,28 @@ export class PartieLocaleService extends ControleurPartie {
       return;
     }
     this.planifierBot(etat);
+  }
+
+  protected override surFinDePartie(etat: EtatPartie) {
+    const gagnant = this.joueurs().find((j) => j.couleur === etat.gagnant);
+    this.statistiques.envoyer('partie_terminee', {
+      mode: 'locale',
+      ...this.composition(),
+      gagnant: gagnant?.type === 'BOT' ? 'ordi' : 'humain',
+      ...(this.debut ? { duree_minutes: Math.round((Date.now() - this.debut) / 60000) } : {}),
+    });
+  }
+
+  /** Qui joue, pour les statistiques : jamais de nom. */
+  private composition() {
+    const joueurs = this.joueurs();
+    const ordis = joueurs.filter((j) => j.type === 'BOT').length;
+    return {
+      joueurs: joueurs.length,
+      humains: joueurs.length - ordis,
+      ordis,
+      ...(ordis > 0 ? { niveau: this.niveau.toLowerCase() } : {}),
+    };
   }
 
   private planifierBot(etat: EtatPartie) {

@@ -35,6 +35,7 @@
     "@ionic/angular": "^9.0.0",
     "ionicons": "^8.1.0",
     "ludo-senegal-moteur": "file:../moteur",
+    "posthog-js": "1.436.1",
     "rxjs": "~7.8.0",
     "socket.io-client": "^4.8.1",
     "tslib": "^2.3.0"

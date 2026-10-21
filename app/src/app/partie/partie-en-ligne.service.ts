@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   AvisExclusion,
   Coup,
@@ -12,10 +12,12 @@ import {
   MajPartie,
   ReponseEntree,
   ReponseSimple,
+  classementFinal,
   cleCoup,
 } from 'ludo-senegal-moteur';
 import { Socket, io } from 'socket.io-client';
 import { environment } from '../../environments/environment';
+import { StatistiquesService } from '../partage/statistiques.service';
 import { ControleurPartie } from './controleur-partie';
 
 const CLE_SESSION = 'ludo-senegal.session-en-ligne';
@@ -50,10 +52,15 @@ export class PartieEnLigneService extends ControleurPartie {
 
   private socket: Socket | null = null;
   private dernierEtatRecu: EtatPartie | null = null;
+  private readonly statistiques = inject(StatistiquesService);
+  /** Heure à laquelle on a vu la partie démarrer, pour sa durée. */
+  private debut: number | null = null;
 
   async creer(nom: string, nombreJoueurs: number): Promise<string | null> {
     const demande: DemandeCreation = { nom, nombreJoueurs };
-    return this.entrer(await this.demander<ReponseEntree>(MESSAGES.creer, demande), nom);
+    const erreur = this.entrer(await this.demander<ReponseEntree>(MESSAGES.creer, demande), nom);
+    if (!erreur) this.statistiques.envoyer('salon_cree', { joueurs: nombreJoueurs });
+    return erreur;
   }
 
   async rejoindre(code: string, nom: string): Promise<string | null> {
@@ -63,7 +70,9 @@ export class PartieEnLigneService extends ControleurPartie {
       nom,
       jeton: session?.code === code.trim().toUpperCase() ? session.jeton : undefined,
     };
-    return this.entrer(await this.demander<ReponseEntree>(MESSAGES.rejoindre, demande), nom);
+    const erreur = this.entrer(await this.demander<ReponseEntree>(MESSAGES.rejoindre, demande), nom);
+    if (!erreur) this.statistiques.envoyer(demande.jeton ? 'salon_repris' : 'salon_rejoint');
+    return erreur;
   }
 
   /** Reprend la dernière session après une fermeture de l'app ou une coupure réseau. */
@@ -79,12 +88,18 @@ export class PartieEnLigneService extends ControleurPartie {
 
   async demarrer(completerAvecBots: boolean): Promise<string | null> {
     const demande: DemandeDemarrage = { completerAvecBots };
+    const humains = this.salon()?.joueurs.length ?? 0;
     const reponse = await this.demander<ReponseSimple>(MESSAGES.demarrer, demande);
-    return reponse.ok ? null : reponse.erreur;
+    if (!reponse.ok) return reponse.erreur;
+    // Envoyé par l'hôte seul : une partie en ligne n'est comptée qu'une fois.
+    const joueurs = completerAvecBots ? (this.salon()?.places.length ?? humains) : humains;
+    this.statistiques.envoyer('partie_commencee', { mode: 'en_ligne', joueurs, humains, ordis: joueurs - humains });
+    return null;
   }
 
   /** Quitte le salon pour de bon : pendant la partie, un bot prend la place et on ne peut plus revenir. */
   quitter() {
+    if (this.etat() && this.etat()!.phase !== 'TERMINEE') this.statistiques.envoyer('partie_abandonnee', { mode: 'en_ligne' });
     this.socket?.emit(MESSAGES.quitter);
     this.oublier();
   }
@@ -104,6 +119,19 @@ export class PartieEnLigneService extends ControleurPartie {
 
   jouer(coup: Coup) {
     if (this.peutAgir() && this.etat()?.phase === 'JOUER') this.socket?.emit(MESSAGES.jouer, { cle: cleCoup(coup) });
+  }
+
+  protected override surFinDePartie(etat: EtatPartie) {
+    const couleur = this.maCouleur();
+    if (!couleur) return;
+    // Chaque joueur envoie sa propre place ; le nombre de parties se lit sur « partie_commencee ».
+    this.statistiques.envoyer('partie_terminee', {
+      mode: 'en_ligne',
+      joueurs: etat.joueurs.length,
+      ma_place: classementFinal(etat).indexOf(couleur) + 1,
+      disqualifies: etat.disqualifies.length,
+      ...(this.debut ? { duree_minutes: Math.round((Date.now() - this.debut) / 60000) } : {}),
+    });
   }
 
   private entrer(reponse: ReponseEntree, nom: string): string | null {
@@ -156,6 +184,10 @@ export class PartieEnLigneService extends ControleurPartie {
     socket.on('disconnect', () => this.connecte.set(false));
 
     socket.on(MESSAGES.majSalon, (salon: InfoSalon) => {
+      // Durée connue seulement si on a vu la partie démarrer (pas après une reconnexion).
+      const precedent = this.salon();
+      if (salon.demarre && precedent && !precedent.demarre) this.debut = Date.now();
+      else if (!precedent) this.debut = null;
       this.salon.set(salon);
       this.joueurs.set(
         salon.joueurs.map((j) => ({
@@ -179,6 +211,7 @@ export class PartieEnLigneService extends ControleurPartie {
     });
 
     socket.on(MESSAGES.exclu, (avis: AvisExclusion) => {
+      this.statistiques.envoyer('joueur_disqualifie', { mode: 'en_ligne' });
       this.oublier();
       this.exclusion.set(avis.message);
     });

@@ -124,6 +124,7 @@ export abstract class ControleurPartie {
   }
 
   private valider(suivant: EtatPartie) {
+    const avant = this.etat();
     this.etat.set(suivant);
     this.animationEnCours.set(false);
     const evenement = suivant.evenement;
@@ -136,6 +137,8 @@ export abstract class ControleurPartie {
       }
     }
     this.apresChangement(suivant);
+    // Seulement quand on voit la partie se terminer, pas en retrouvant une partie déjà finie.
+    if (suivant.phase === 'TERMINEE' && avant && avant.phase !== 'TERMINEE') this.surFinDePartie(suivant);
     this.jouerSiSansChoix(suivant);
   }
 
@@ -151,6 +154,9 @@ export abstract class ControleurPartie {
 
   /** Appelé après chaque nouvel état affiché (sauvegarde, bots...). */
   protected apresChangement(_etat: EtatPartie): void {}
+
+  /** Appelé une fois, quand la partie affichée vient de se terminer. */
+  protected surFinDePartie(_etat: EtatPartie): void {}
 
   afficherMessage(texte: string) {
     this.message.set(texte);

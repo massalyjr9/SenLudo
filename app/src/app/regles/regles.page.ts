@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { IonContent, IonIcon, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowBack, dice, enter, flag, lockClosed, shieldHalf } from 'ionicons/icons';
+import { arrowBack, dice, enter, flag, lockClosed, shieldHalf, statsChart } from 'ionicons/icons';
 
 interface Section {
   icone: string;
@@ -113,10 +113,18 @@ export class ReglesPage {
         'En ligne, chaque tour joué par le serveur à ta place te coûte une chance. Après 4 chances perdues, ou si tu quittes, tu es disqualifié et classé dernier.',
       ],
     },
+    {
+      icone: 'stats-chart',
+      titre: 'Statistiques',
+      points: [
+        'SenLudo compte les parties jouées de façon anonyme, pour améliorer le jeu : mode, nombre de joueurs, niveau de l’ordi, durée.',
+        'Aucun nom ni donnée personnelle n’est envoyé.',
+      ],
+    },
   ];
 
   constructor() {
-    addIcons({ arrowBack, dice, enter, flag, lockClosed, shieldHalf });
+    addIcons({ arrowBack, dice, enter, flag, lockClosed, shieldHalf, statsChart });
   }
 
   retour() {
