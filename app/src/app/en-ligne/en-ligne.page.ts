@@ -25,6 +25,8 @@ export class EnLignePage {
   readonly completerAvecBots = signal(false);
   readonly erreur = signal<string | null>(null);
   readonly enCours = signal(false);
+  /** Ce que le joueur voit pendant l'attente (création, entrée dans un salon…). */
+  readonly libelleAttente = signal('');
   readonly session = signal(this.partie.sessionEnregistree());
   readonly codeCopie = signal(false);
 
@@ -81,20 +83,20 @@ export class EnLignePage {
   }
 
   async creer() {
-    await this.action(() => this.partie.creer(this.nom().trim(), this.nombreJoueurs()));
+    await this.action(() => this.partie.creer(this.nom().trim(), this.nombreJoueurs()), 'Création du salon…');
   }
 
   async rejoindre() {
-    await this.action(() => this.partie.rejoindre(this.code(), this.nom().trim()));
+    await this.action(() => this.partie.rejoindre(this.code(), this.nom().trim()), 'Connexion au salon…');
   }
 
   async reprendre() {
-    await this.action(async () => ((await this.partie.reprendre()) ? null : 'Cette partie n’existe plus.'));
+    await this.action(async () => ((await this.partie.reprendre()) ? null : 'Cette partie n’existe plus.'), 'Reprise de la partie…');
     if (this.erreur()) this.oublierSession();
   }
 
   async demarrer() {
-    await this.action(() => this.partie.demarrer(this.completerAvecBots()));
+    await this.action(() => this.partie.demarrer(this.completerAvecBots()), 'Lancement de la partie…');
   }
 
   quitter() {
@@ -107,9 +109,10 @@ export class EnLignePage {
     this.session.set(null);
   }
 
-  private async action(tache: () => Promise<string | null>) {
+  private async action(tache: () => Promise<string | null>, libelle: string) {
     if (this.enCours()) return;
     this.enCours.set(true);
+    this.libelleAttente.set(libelle);
     this.erreur.set(null);
     ecrireNom(this.nom().trim());
     try {

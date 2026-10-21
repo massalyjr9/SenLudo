@@ -101,9 +101,9 @@
       </section>
     }
 
-    @if (partie.reveilEnCours()) {
+    @if (enCours()) {
       <p class="aide texte-doux" role="status">
-        <ion-spinner name="dots" /> Connexion au serveur… (jusqu'à une minute s'il dormait)
+        <ion-spinner name="dots" /> {{ libelleAttente() }}
       </p>
     }
 

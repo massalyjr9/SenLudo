@@ -35,8 +35,6 @@ export class PartieEnLigneService extends ControleurPartie {
   readonly salon = signal<InfoSalon | null>(null);
   readonly maCouleur = signal<Couleur | null>(null);
   readonly connecte = signal(false);
-  /** Vrai pendant qu'on attend le réveil du serveur. */
-  readonly reveilEnCours = signal(false);
   /** Heure locale (ms) à laquelle le serveur jouera à la place du joueur actif, et durée du délai. */
   readonly delai = signal<{ echeance: number; total: number } | null>(null);
   /** Message reçu quand le serveur nous a retiré de la partie pour inactivité. */
@@ -122,18 +120,13 @@ export class PartieEnLigneService extends ControleurPartie {
 
   private async attendreConnexion(socket: Socket): Promise<boolean> {
     if (socket.connected) return true;
-    this.reveilEnCours.set(true);
-    try {
-      return await new Promise<boolean>((resoudre) => {
-        const minuterie = setTimeout(() => resoudre(false), DELAI_REVEIL);
-        socket.once('connect', () => {
-          clearTimeout(minuterie);
-          resoudre(true);
-        });
+    return new Promise<boolean>((resoudre) => {
+      const minuterie = setTimeout(() => resoudre(false), DELAI_REVEIL);
+      socket.once('connect', () => {
+        clearTimeout(minuterie);
+        resoudre(true);
       });
-    } finally {
-      this.reveilEnCours.set(false);
-    }
+    });
   }
 
   private async demander<T extends { ok: boolean }>(message: string, donnees: unknown): Promise<T> {
