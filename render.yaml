@@ -1,4 +1,4 @@
-# Déploiement du serveur de parties en ligne sur Render (Blueprint).
+# Déploiement sur Render (Blueprint) : le serveur de parties en ligne et la version web du jeu.
 # Render construit l'image avec serveur/Dockerfile depuis la racine du dépôt.
 services:
   - type: web
@@ -11,10 +11,10 @@ services:
     healthCheckPath: /
     autoDeploy: true
     envVars:
-      # Origines autorisées (CORS) : l'app native sur iOS et Android.
-      # Ajouter l'adresse d'une version web du jeu si elle existe un jour.
+      # Origines autorisées (CORS) : l'app native sur iOS et Android, et la version web.
+      # Si Render attribue une autre adresse au site « senludo », la recopier ici.
       - key: ORIGINES
-        value: capacitor://localhost,https://localhost
+        value: capacitor://localhost,https://localhost,https://senludo.onrender.com
       # Plafond de salons gardés en mémoire (protection contre la saturation).
       - key: MAX_SALONS
         value: "500"
@@ -23,4 +23,36 @@ services:
       paths:
         - moteur/**
         - serveur/**
+        - render.yaml
+
+  # Version web installable (PWA) : site statique, ne s'endort jamais.
+  # Ajoutée à l'écran d'accueil, elle s'ouvre en plein écran sans barre d'adresse.
+  - type: web
+    name: senludo
+    runtime: static
+    buildCommand: npm ci --prefix moteur && npm ci --prefix app && npm run build --prefix app
+    staticPublishPath: ./app/www
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+    headers:
+      # Le service worker et le manifeste doivent toujours être relus pour que les mises à jour arrivent.
+      - path: /ngsw-worker.js
+        name: Cache-Control
+        value: no-cache
+      - path: /ngsw.json
+        name: Cache-Control
+        value: no-cache
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache
+    routes:
+      # Toutes les pages du jeu sont gérées par l'app (navigation Angular).
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    buildFilter:
+      paths:
+        - moteur/**
+        - app/**
         - render.yaml
