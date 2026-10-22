@@ -159,6 +159,23 @@ describe('Salon', () => {
     expect(classementFinal(salon.etat!)).toEqual(['ROUGE', 'JAUNE']);
   });
 
+  it('quitter après avoir amené ses quatre pions ne disqualifie pas', () => {
+    const { salon, participants } = salonAvec(['Awa', 'Moussa', 'Fatou'], 3);
+    salon.demarrer('ROUGE', false);
+    const etat = salon.etat!;
+    salon.etat = {
+      ...etat,
+      classement: ['ROUGE'],
+      tour: 1,
+      pions: etat.pions.map((p) => (p.couleur === 'ROUGE' ? { ...p, position: { type: 'ARRIVE' } } : p)),
+    };
+    salon.quitter('ROUGE');
+    expect(salon.participant('ROUGE')).toMatchObject({ disqualifie: false, connecte: false });
+    expect(salon.aQuitte(participants[0].jeton)).toBe(false);
+    expect(salon.etat!.disqualifies).toEqual([]);
+    expect(salon.etat!.phase).toBe('LANCER');
+  });
+
   it('quand plus aucun humain n’est en course, la partie s’arrête sans faire jouer les bots', () => {
     const { salon } = salonAvec(['Awa'], 4);
     salon.demarrer('ROUGE', true);

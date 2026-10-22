@@ -147,13 +147,13 @@ export class Salon {
   /**
    * Avant le départ, le joueur libère sa place. Pendant la partie, il est disqualifié :
    * ses pions quittent le plateau, il est classé dernier et son jeton ne permet plus de revenir.
-   * Une fois la partie finie, il s'en va simplement.
+   * Une fois la partie finie, ou ses pions tous arrivés, il s'en va simplement.
    */
   quitter(couleur: Couleur) {
     const participant = this.participant(couleur);
     if (!participant) return;
     participant.voix = false;
-    if (this.etat?.phase === 'TERMINEE') {
+    if (this.etat && !joueursEnCourse(this.etat).includes(couleur)) {
       participant.connecte = false;
     } else if (this.demarre) {
       this.disqualifierParticipant(participant);
@@ -271,7 +271,7 @@ export class Salon {
     const participant = this.participant(par);
     if (participant && !participant.bot && this.remplaceCeTour) {
       participant.chancesPerdues++;
-      if (participant.chancesPerdues >= CHANCES_MAX && this.etat!.phase !== 'TERMINEE') {
+      if (participant.chancesPerdues >= CHANCES_MAX && joueursEnCourse(this.etat!).includes(par)) {
         const action = this.derniereAction;
         this.disqualifierParticipant(participant);
         // Le dernier coup joué pour lui reste à animer chez les autres.

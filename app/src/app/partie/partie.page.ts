@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { AlertController, IonContent, IonIcon, NavController, ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowBack, bookOutline, exitOutline, home, mic, micOff, refresh, trophy } from 'ionicons/icons';
-import { Coup, classementFinal, coupsPossibles } from 'ludo-senegal-moteur';
+import { Coup, classementFinal, coupsPossibles, joueursEnCourse } from 'ludo-senegal-moteur';
 import { CarteJoueurComponent } from './carte-joueur.component';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
 import { Coin, coinEcran, rotationPour } from './geometrie';
@@ -173,11 +173,17 @@ export class PartiePage {
 
   /** Quitte la partie pour de bon, après confirmation. */
   async quitter() {
+    const etat = this.partie().etat();
+    const couleur = this.enLigne.maCouleur();
+    // Ses quatre pions arrivés, le joueur garde sa place au classement en partant.
+    const dejaClasse = this.estEnLigne() && etat !== null && couleur !== null && !joueursEnCourse(etat).includes(couleur);
     const alerte = await this.alertes.create({
       header: 'Quitter la partie ?',
-      message: this.estEnLigne()
-        ? 'Tu seras disqualifié et classé dernier, sans pouvoir revenir dans cette partie.'
-        : 'La partie sera perdue et ne pourra pas être reprise.',
+      message: dejaClasse
+        ? 'Tu gardes ta place au classement, mais tu ne verras pas la fin de la partie.'
+        : this.estEnLigne()
+          ? 'Tu seras disqualifié et classé dernier, sans pouvoir revenir dans cette partie.'
+          : 'La partie sera perdue et ne pourra pas être reprise.',
       buttons: [
         { text: 'Annuler', role: 'cancel' },
         { text: 'Quitter', role: 'destructive' },
