@@ -11,12 +11,15 @@ import {
   MESSAGES,
   MajPartie,
   ReponseEntree,
+  ReponseServeursIce,
   ReponseSimple,
+  ServeurIce,
   classementFinal,
   cleCoup,
 } from 'ludo-senegal-moteur';
 import { Socket, io } from 'socket.io-client';
 import { environment } from '../../environments/environment';
+import { PosthogService } from '../partage/posthog.service';
 import { StatistiquesService } from '../partage/statistiques.service';
 import { ControleurPartie } from './controleur-partie';
 
@@ -52,6 +55,7 @@ export class PartieEnLigneService extends ControleurPartie {
 
   private socket: Socket | null = null;
   private dernierEtatRecu: EtatPartie | null = null;
+  private readonly posthog = inject(PosthogService);
   private readonly statistiques = inject(StatistiquesService);
   /** Heure à laquelle on a vu la partie démarrer, pour sa durée. */
   private debut: number | null = null;
@@ -93,6 +97,11 @@ export class PartieEnLigneService extends ControleurPartie {
     if (!reponse.ok) return reponse.erreur;
     // Envoyé par l'hôte seul : une partie en ligne n'est comptée qu'une fois.
     const joueurs = completerAvecBots ? (this.salon()?.places.length ?? humains) : humains;
+    this.posthog.logInfo('online game started', {
+      game_mode: 'online',
+      player_count: joueurs,
+      bot_count: joueurs - humains,
+    });
     this.statistiques.envoyer('partie_commencee', { mode: 'en_ligne', joueurs, humains, ordis: joueurs - humains });
     return null;
   }
@@ -134,6 +143,27 @@ export class PartieEnLigneService extends ControleurPartie {
     });
   }
 
+  /** Envoie un message sans attendre de réponse (utilisé par le chat vocal). */
+  envoyer(message: string, donnees: unknown) {
+    this.socket?.emit(message, donnees);
+  }
+
+  /** Serveurs relais (TURN) du chat vocal, avec des identifiants temporaires. Liste vide en cas d'échec. */
+  async serveursIce(): Promise<ServeurIce[]> {
+    if (!this.socket?.connected) return [];
+    try {
+      const reponse = (await this.socket.timeout(DELAI_REPONSE).emitWithAck(MESSAGES.voixServeurs, {})) as ReponseServeursIce;
+      return Array.isArray(reponse?.serveurs) ? reponse.serveurs : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Écoute un message du serveur (utilisé par le chat vocal). */
+  ecouter<T>(message: string, ecouteur: (donnees: T) => void) {
+    this.connexion().on(message, ecouteur);
+  }
+
   private entrer(reponse: ReponseEntree, nom: string): string | null {
     if (!reponse.ok) return reponse.erreur;
     this.maCouleur.set(reponse.couleur);
@@ -160,11 +190,13 @@ export class PartieEnLigneService extends ControleurPartie {
   private async demander<T extends { ok: boolean }>(message: string, donnees: unknown): Promise<T> {
     const socket = this.connexion();
     if (!(await this.attendreConnexion(socket))) {
+      this.posthog.logWarn('online server connection timed out');
       return { ok: false, erreur: 'Impossible de joindre le serveur. Vérifie ta connexion.' } as unknown as T;
     }
     try {
       return (await socket.timeout(DELAI_REPONSE).emitWithAck(message, donnees)) as T;
     } catch {
+      this.posthog.logWarn('online server request failed');
       return { ok: false, erreur: 'Le serveur ne répond pas. Vérifie ta connexion.' } as unknown as T;
     }
   }
@@ -197,6 +229,7 @@ export class PartieEnLigneService extends ControleurPartie {
           connecte: j.connecte,
           chancesPerdues: j.chancesPerdues,
           disqualifie: j.disqualifie,
+          voix: j.voix,
         })),
       );
     });

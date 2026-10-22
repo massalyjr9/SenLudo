@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AvisExclusion, InfoSalon, MESSAGES, MajPartie, ReponseEntree, ReponseSimple } from 'ludo-senegal-moteur';
+import { AvisExclusion, InfoSalon, MESSAGES, MajPartie, MessageVoix, ReponseEntree, ReponseServeursIce, ReponseSimple } from 'ludo-senegal-moteur';
 import { Socket, io } from 'socket.io-client';
 import { creerServeur } from '../src/serveur.js';
 
@@ -198,5 +198,44 @@ describe('Protections contre les abus', () => {
     expect(commence.ok).toBe(false);
     expect(inconnu.ok || commence.ok).toBe(false);
     if (!inconnu.ok && !commence.ok) expect(inconnu.erreur).toBe(commence.erreur);
+  });
+
+  it('relaie les signaux du chat vocal entre deux joueurs qui l’ont rejoint, et rien d’autre', async () => {
+    const hote = client();
+    const invite = client();
+    const creation = (await hote.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 })) as ReponseEntree;
+    if (!creation.ok) throw new Error(creation.erreur);
+    await invite.emitWithAck(MESSAGES.rejoindre, { code: creation.code, nom: 'Moussa' });
+
+    const recus: MessageVoix[] = [];
+    invite.on(MESSAGES.voixSignal, (m: MessageVoix) => recus.push(m));
+    const offre = { couleur: 'JAUNE', signal: { type: 'offre', sdp: 'v=0' } };
+
+    // L'invité n'a pas rejoint le vocal : rien ne passe.
+    const hoteEnVoix = attendre<InfoSalon>(hote, MESSAGES.majSalon, (s) => s.joueurs.some((j) => j.couleur === 'ROUGE' && j.voix));
+    hote.emit(MESSAGES.voixEtat, { actif: true });
+    await hoteEnVoix;
+    hote.emit(MESSAGES.voixSignal, offre);
+
+    const tousEnVoix = attendre<InfoSalon>(hote, MESSAGES.majSalon, (s) => s.joueurs.every((j) => j.voix));
+    invite.emit(MESSAGES.voixEtat, { actif: true });
+    await tousEnVoix;
+    hote.emit(MESSAGES.voixSignal, { couleur: 'JAUNE', signal: { type: 'offre', sdp: 'x'.repeat(13 * 1024) } });
+    hote.emit(MESSAGES.voixSignal, { couleur: 'JAUNE', signal: { type: 'autre' } });
+    const relaye = attendre<MessageVoix>(invite, MESSAGES.voixSignal);
+    hote.emit(MESSAGES.voixSignal, offre);
+    expect(await relaye).toEqual({ couleur: 'ROUGE', signal: { type: 'offre', sdp: 'v=0' } });
+    expect(recus).toHaveLength(1);
+  });
+
+  it('ne donne les identifiants du relais TURN qu’à un joueur entré dans un salon', async () => {
+    const serveurs = [{ urls: ['turn:relais.test:3478'], username: 'u', credential: 'c' }];
+    await redemarrer({ serveursIce: async () => serveurs });
+    const socket = client();
+    const dehors = (await socket.emitWithAck(MESSAGES.voixServeurs, {})) as ReponseServeursIce;
+    expect(dehors.serveurs).toEqual([]);
+    await socket.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 });
+    const dedans = (await socket.emitWithAck(MESSAGES.voixServeurs, {})) as ReponseServeursIce;
+    expect(dedans.serveurs).toEqual(serveurs);
   });
 });

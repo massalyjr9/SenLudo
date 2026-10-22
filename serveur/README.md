@@ -19,6 +19,8 @@ Variables d'environnement :
 | `PORT` | Port d'écoute | `3000` |
 | `ORIGINES` | Origines autorisées (CORS), séparées par des virgules | l'app native et le développement local |
 | `MAX_SALONS` | Nombre maximum de salons gardés en mémoire | `500` |
+| `TURN_CLE_ID` | Identifiant de la clé TURN Cloudflare (chat vocal) | aucun relais |
+| `TURN_JETON_API` | Jeton d'API de cette clé TURN, à garder secret | aucun relais |
 
 ## Sécurité
 

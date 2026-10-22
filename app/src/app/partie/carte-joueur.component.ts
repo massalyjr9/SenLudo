@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { CHANCES_MAX } from 'ludo-senegal-moteur';
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cloudOfflineOutline, hardwareChip, heart, heartOutline, person } from 'ionicons/icons';
+import { cloudOfflineOutline, hardwareChip, heart, heartOutline, mic, person } from 'ionicons/icons';
 import { JoueurPartie } from './controleur-partie';
 import { DeComponent } from './de.component';
 
@@ -17,8 +17,11 @@ import { DeComponent } from './de.component';
       [class.deconnecte]="!joueur().connecte"
       [class.disqualifie]="joueur().disqualifie"
     >
-      <div class="avatar">
+      <div class="avatar" [class.parle]="parle()">
         <ion-icon [name]="icone()" />
+        @if (joueur().voix) {
+          <span class="badge-voix" aria-label="dans le chat vocal"><ion-icon name="mic" /></span>
+        }
       </div>
       <div class="infos">
         <span class="nom">{{ joueur().nom }}</span>
@@ -118,6 +121,23 @@ import { DeComponent } from './de.component';
       box-shadow: 0 3px 8px rgb(0 0 0 / 35%);
     }
 
+    .avatar { position: relative; transition: box-shadow 150ms; }
+    .avatar.parle { box-shadow: 0 0 0 3px var(--couleur), 0 0 14px 4px var(--couleur); }
+
+    .badge-voix {
+      position: absolute;
+      right: -6px;
+      bottom: -6px;
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      color: var(--couleur-fonce);
+      font-size: 11px;
+    }
+
     .infos {
       display: flex;
       flex: 1;
@@ -181,6 +201,8 @@ export class CarteJoueurComponent {
   readonly faceDe = input(6);
   readonly roule = input(false);
   readonly peutLancer = input(false);
+  /** Chat vocal : le joueur parle en ce moment. */
+  readonly parle = input(false);
   readonly lancer = output<void>();
 
   /** En ligne : chances restantes avant la disqualification, en cœurs pleins puis vides. */
@@ -198,6 +220,6 @@ export class CarteJoueurComponent {
   });
 
   constructor() {
-    addIcons({ cloudOfflineOutline, hardwareChip, heart, heartOutline, person });
+    addIcons({ cloudOfflineOutline, hardwareChip, heart, heartOutline, mic, person });
   }
 }

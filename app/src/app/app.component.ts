@@ -12,6 +12,8 @@ export class AppComponent {
   constructor() {
     // Applique le thème dès le démarrage, avant le premier écran.
     inject(ThemeService);
-    inject(StatistiquesService).envoyer('app_ouverte');
+    const statistiques = inject(StatistiquesService);
+    statistiques.initialiserPlateforme();
+    statistiques.envoyer('app_ouverte');
   }
 }

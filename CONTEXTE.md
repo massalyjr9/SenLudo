@@ -139,6 +139,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 - Sons générés (dé, pas, sortie, capture, arrivée, perte, victoire) activables (`SonsService`, clé `ludo-senegal.sons`).
 - Cartes joueurs dans les coins, à côté de chaque base ; compteur de pions arrivés.
 - En ligne : chrono du tour visible, bouton Quitter avec confirmation, retour à l'écran en ligne si on est exclu.
+- En ligne : bouton micro dans la barre (`VoixService`). Premier appui : rejoindre le chat vocal (micro et écoute) ; ensuite il coupe ou rétablit le micro. Badge micro sur la carte des joueurs présents, avatar qui brille quand le joueur parle.
 - Écran de victoire avec confettis, Rejouer ou Accueil.
 - Orientation portrait, icône et écran de démarrage générés depuis `app/assets/sources/`.
 
@@ -147,6 +148,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 - Salons à code de 5 caractères, 2 à 4 places (à 2 : rouge contre jaune). L'hôte démarre, avec ou sans bots pour compléter.
 - Le serveur lance le dé et valide chaque coup avec le moteur.
 - Délais : 10 s pour lancer, 15 s pour choisir un coup ; passé ce délai, le serveur joue à la place du joueur. Chaque tour où le serveur a dû jouer à sa place lui coûte une chance (cumulées sur la partie) ; après 4 chances perdues, il est disqualifié : ses pions quittent le plateau et il est classé dernier. Quitter pendant la partie disqualifie tout de suite. Un joueur disqualifié ne peut pas revenir. La partie continue jusqu'au classement complet, et s'arrête dès qu'aucun humain n'est plus en course.
+- Chat vocal (WebRTC, audio direct entre téléphones) : le serveur garde qui l'a rejoint (`voix` dans `JoueurSalon`) et relaie seulement les signaux de mise en relation (`voix:etat`, `voix:signal`), entre deux joueurs du même salon qui l'ont rejoint, avec une limite de débit séparée. Relais TURN de Cloudflare (`serveur/src/turn.ts`) : le serveur demande des identifiants valables 24 h avec `TURN_CLE_ID` et `TURN_JETON_API` (secrets Render), les garde en cache et les donne aux joueurs d'un salon (`voix:serveurs`). Sans ces variables, l'app se rabat sur les serveurs STUN de `environment.serveursIce`.
 - Jeton de reconnexion par joueur. Salons supprimés après 2 h (10 min s'ils n'ont pas démarré).
 - Sécurité : CORS fermé en production, plafond de 500 salons, limite de 40 actions par 10 s, messages bornés, messages d'erreur neutres. Détail dans `serveur/README.md`.
 - Render en offre gratuite : le serveur s'endort, son réveil peut prendre jusqu'à une minute (l'app attend 75 s et affiche un message).
@@ -157,7 +159,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 |---|---|---|
 | `moteur` | `npm test`, `npm run typecheck` | 127 tests : règles (44, dont coup automatique), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
 | `app` | `npm test` | 14 tests : géométrie du plateau, libellés des choix, configuration de l'accueil |
-| `serveur` | `npm test` | 28 tests : limiteur, logique des salons, intégration Socket.IO avec de vrais clients |
+| `serveur` | `npm test` | 35 tests : limiteur, logique des salons, chat vocal, relais TURN, intégration Socket.IO avec de vrais clients |
 
 ## 11. Historique des étapes
 
@@ -171,6 +173,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 8. Thème clair et sombre au choix.
 9. Niveaux du bot : Facile, Normal, Difficile ; sons.
 10. Coup automatique quand le joueur n'a pas de vrai choix.
+11. Chat vocal en ligne (WebRTC), permissions micro Android et iOS.
 
 ## 12. Prochaines étapes
 

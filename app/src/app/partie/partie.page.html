@@ -6,6 +6,18 @@
           <ion-icon name="arrow-back" />
         </button>
         <p class="consigne" aria-live="polite">{{ consigne() }}</p>
+        @if (estEnLigne()) {
+          <button
+            type="button"
+            class="bouton-rond micro"
+            [class.ouvert]="voix.actif() && !voix.muet()"
+            [disabled]="voix.demarrage()"
+            [attr.aria-label]="libelleMicro()"
+            (click)="basculerVoix()"
+          >
+            <ion-icon [name]="voix.actif() && !voix.muet() ? 'mic' : 'mic-off'" />
+          </button>
+        }
         <button type="button" class="bouton-rond" aria-label="Règles du jeu" (click)="ouvrirRegles()">
           <ion-icon name="book-outline" />
         </button>
@@ -34,6 +46,7 @@
             [faceDe]="partie().faceDe()"
             [roule]="partie().deEnRoulement()"
             [peutLancer]="peutLancer()"
+            [parle]="voix.parlent().has(j.couleur)"
             (lancer)="lancer()"
           />
         } @else {

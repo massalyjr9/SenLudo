@@ -182,6 +182,25 @@ describe('Salon', () => {
     expect(classementFinal(salon.etat!)).toHaveLength(4);
   });
 
+  it('chat vocal : seuls deux humains qui l’ont rejoint peuvent échanger, une coupure les en fait sortir', () => {
+    const { salon } = salonAvec(['Awa', 'Moussa'], 4);
+    salon.demarrer('ROUGE', true);
+    expect(salon.changerVoix('ROUGE', true)).toBe(true);
+    expect(salon.changerVoix('ROUGE', true)).toBe(false);
+    expect(salon.enVoixEnsemble('ROUGE', 'VERT')).toBe(false);
+    expect(salon.changerVoix('JAUNE', true)).toBe(false);
+    expect(salon.changerVoix('VERT', true)).toBe(true);
+    expect(salon.enVoixEnsemble('ROUGE', 'VERT')).toBe(true);
+    expect(salon.enVoixEnsemble('ROUGE', 'ROUGE')).toBe(false);
+    expect(salon.info().joueurs.find((j) => j.couleur === 'VERT')?.voix).toBe(true);
+
+    salon.deconnecter('VERT');
+    expect(salon.enVoixEnsemble('ROUGE', 'VERT')).toBe(false);
+    salon.quitter('ROUGE');
+    expect(salon.participant('ROUGE')!.voix).toBe(false);
+    expect(salon.changerVoix('ROUGE', true)).toBe(false);
+  });
+
   it('nettoie les noms', () => {
     expect(nettoyerNom('  Awa   Ndiaye ')).toBe('Awa Ndiaye');
     expect(nettoyerNom('A')).toBeNull();

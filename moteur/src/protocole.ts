@@ -16,6 +16,8 @@ export interface JoueurSalon {
   /** Tours où le serveur a dû jouer à sa place, sur toute la partie. */
   chancesPerdues: number;
   disqualifie: boolean;
+  /** Le joueur a rejoint le chat vocal. */
+  voix: boolean;
 }
 
 export interface InfoSalon {
@@ -66,6 +68,41 @@ export interface DemandeJouer {
   cle: string;
 }
 
+/** Rejoindre ou quitter le chat vocal du salon. */
+export interface DemandeVoix {
+  actif: boolean;
+}
+
+/**
+ * Message WebRTC pour établir l'audio entre deux joueurs. Le serveur ne fait que le relayer :
+ * le son passe directement d'un téléphone à l'autre.
+ */
+export type SignalVoix =
+  | { type: 'offre'; sdp: string }
+  | { type: 'reponse'; sdp: string }
+  | { type: 'candidat'; candidat: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null } };
+
+/** Signal envoyé à un joueur (`couleur` = destinataire) ou reçu d'un joueur (`couleur` = expéditeur). */
+export interface MessageVoix {
+  couleur: Couleur;
+  signal: SignalVoix;
+}
+
+/** Serveur STUN ou TURN (relais) utilisé pour relier deux téléphones. */
+export interface ServeurIce {
+  urls: string[];
+  username?: string;
+  credential?: string;
+}
+
+/** Serveurs relais donnés par le serveur de parties, avec des identifiants temporaires. */
+export interface ReponseServeursIce {
+  serveurs: ServeurIce[];
+}
+
+/** Taille maximale d'une description de session WebRTC acceptée par le serveur. */
+export const TAILLE_SDP_MAX = 12 * 1024;
+
 export type ReponseEntree =
   | { ok: true; code: string; couleur: Couleur; jeton: string }
   | { ok: false; erreur: string };
@@ -83,4 +120,7 @@ export const MESSAGES = {
   jouer: 'partie:jouer',
   majPartie: 'partie:maj',
   exclu: 'partie:exclu',
+  voixEtat: 'voix:etat',
+  voixSignal: 'voix:signal',
+  voixServeurs: 'voix:serveurs',
 } as const;

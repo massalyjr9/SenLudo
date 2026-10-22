@@ -18,6 +18,11 @@ services:
       # Plafond de salons gardés en mémoire (protection contre la saturation).
       - key: MAX_SALONS
         value: "500"
+      # Relais TURN de Cloudflare pour le chat vocal : valeurs secrètes, à saisir dans le tableau de bord Render.
+      - key: TURN_CLE_ID
+        sync: false
+      - key: TURN_JETON_API
+        sync: false
     # Ne redéployer que si le moteur ou le serveur changent (pas pour l'app).
     buildFilter:
       paths:

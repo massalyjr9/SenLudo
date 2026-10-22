@@ -1,4 +1,5 @@
 import { creerServeur } from './serveur.js';
+import { relaisCloudflare } from './turn.js';
 
 /**
  * Origines autorisées par défaut : l'app native (Capacitor sur iOS et Android)
@@ -19,6 +20,10 @@ const serveur = creerServeur({
   port: Number(process.env.PORT ?? 3000),
   origines: origines && origines.length > 0 ? origines : ORIGINES_PAR_DEFAUT,
   ...(process.env.MAX_SALONS ? { maxSalons: Number(process.env.MAX_SALONS) } : {}),
+  // Relais TURN de Cloudflare pour le chat vocal (Realtime > TURN Server dans le tableau de bord).
+  ...(process.env.TURN_CLE_ID && process.env.TURN_JETON_API
+    ? { serveursIce: relaisCloudflare(process.env.TURN_CLE_ID, process.env.TURN_JETON_API) }
+    : {}),
 });
 
 const port = await serveur.ecouter();

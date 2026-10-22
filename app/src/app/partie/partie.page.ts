@@ -1,8 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
-import { AlertController, IonContent, IonIcon, NavController } from '@ionic/angular';
+import { AlertController, IonContent, IonIcon, NavController, ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowBack, bookOutline, exitOutline, home, refresh, trophy } from 'ionicons/icons';
+import { arrowBack, bookOutline, exitOutline, home, mic, micOff, refresh, trophy } from 'ionicons/icons';
 import { Coup, classementFinal, coupsPossibles } from 'ludo-senegal-moteur';
 import { CarteJoueurComponent } from './carte-joueur.component';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
@@ -11,6 +11,7 @@ import { rangTexte } from './libelles';
 import { PartieEnLigneService } from './partie-en-ligne.service';
 import { PartieLocaleService } from './partie-locale.service';
 import { PlateauComponent } from './plateau.component';
+import { VoixService } from './voix.service';
 
 @Component({
   selector: 'app-partie',
@@ -27,6 +28,8 @@ export class PartiePage {
   private readonly enLigne = inject(PartieEnLigneService);
   private readonly navigation = inject(NavController);
   private readonly alertes = inject(AlertController);
+  private readonly toasts = inject(ToastController);
+  readonly voix = inject(VoixService);
   /** Avance quatre fois par seconde pour le compte à rebours. */
   private readonly horloge = signal(Date.now());
 
@@ -90,6 +93,11 @@ export class PartiePage {
     };
   });
 
+  readonly libelleMicro = computed(() => {
+    if (!this.voix.actif()) return 'Rejoindre le chat vocal';
+    return this.voix.muet() ? 'Réactiver mon micro' : 'Couper mon micro';
+  });
+
   /** Pions arrivés au centre, par couleur. */
   readonly arrives = computed(() => {
     const etat = this.partie().etat();
@@ -121,12 +129,16 @@ export class PartiePage {
   }));
 
   constructor() {
-    addIcons({ arrowBack, bookOutline, exitOutline, home, refresh, trophy });
+    addIcons({ arrowBack, bookOutline, exitOutline, home, mic, micOff, refresh, trophy });
     const minuterie = setInterval(() => this.horloge.set(Date.now()), 250);
     inject(DestroyRef).onDestroy(() => clearInterval(minuterie));
     // Disqualifié par le serveur pour inactivité : l'écran en ligne affiche la raison.
     effect(() => {
       if (this.estEnLigne() && this.enLigne.exclusion()) this.navigation.navigateRoot('/en-ligne');
+    });
+    effect(() => {
+      const erreur = this.voix.erreur();
+      if (erreur) this.toasts.create({ message: erreur, duration: 3500, position: 'top' }).then((t) => t.present());
     });
   }
 
@@ -138,6 +150,12 @@ export class PartiePage {
 
   ionViewWillLeave() {
     if (!this.estEnLigne()) this.locale.suspendre();
+  }
+
+  /** Premier appui : rejoint le chat vocal. Ensuite : coupe ou rétablit son micro, en écoutant toujours les autres. */
+  basculerVoix() {
+    if (this.voix.actif()) this.voix.basculerMuet();
+    else this.voix.activer();
   }
 
   lancer() {

@@ -5,6 +5,13 @@ export const environment = {
    * Si Render attribue une autre adresse, la recopier ici puis refaire `npm run build`.
    */
   serveurUrl: 'https://senludo-serveur.onrender.com',
-  /** Statistiques anonymes (PostHog, région Europe). Clé publique du projet, faite pour être dans l'app. */
-  statistiques: { cle: 'phc_vcUnaf7yinJ37wfLtbGVXkaU3Fig2A8BTr2iWTu48QjZ', hote: 'https://eu.i.posthog.com' },
+  /**
+   * Serveurs utilisés par le chat vocal pour relier deux téléphones, si le serveur de parties ne
+   * fournit pas le relais TURN de Cloudflare (identifiants temporaires, voir serveur/src/turn.ts).
+   */
+  serveursIce: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] as RTCIceServer[],
+  posthog: {
+    cle: NG_APP_POSTHOG_PROJECT_TOKEN,
+    hote: NG_APP_POSTHOG_HOST,
+  },
 };

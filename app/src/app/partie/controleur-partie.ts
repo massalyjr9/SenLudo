@@ -14,6 +14,8 @@ export interface JoueurPartie {
   /** En ligne seulement : tours que le serveur a dû jouer à sa place. */
   chancesPerdues?: number;
   disqualifie?: boolean;
+  /** En ligne seulement : le joueur a rejoint le chat vocal. */
+  voix?: boolean;
 }
 
 const DUREE_LANCER = 650;

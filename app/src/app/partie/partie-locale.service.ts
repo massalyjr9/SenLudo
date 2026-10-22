@@ -13,6 +13,7 @@ import {
   lancerDe,
   terminerPartie,
 } from 'ludo-senegal-moteur';
+import { PosthogService } from '../partage/posthog.service';
 import { StatistiquesService } from '../partage/statistiques.service';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
 import { NOMS_COULEURS } from './libelles';
@@ -41,6 +42,7 @@ export class PartieLocaleService extends ControleurPartie {
   private minuterieBot: ReturnType<typeof setTimeout> | null = null;
   private active = false;
   private niveau: NiveauBot = 'NORMAL';
+  private readonly posthog = inject(PosthogService);
   private readonly statistiques = inject(StatistiquesService);
   /** Heure de début, pour la durée des parties (inconnue pour une partie reprise). */
   private debut: number | null = null;
@@ -67,7 +69,13 @@ export class PartieLocaleService extends ControleurPartie {
     this.joueurs.set(joueurs);
     this.active = true;
     this.debut = Date.now();
-    this.statistiques.envoyer('partie_commencee', { mode: 'locale', ...this.composition() });
+    const composition = this.composition();
+    this.posthog.logInfo('local game started', {
+      game_mode: 'local',
+      player_count: composition.joueurs,
+      bot_count: composition.ordis,
+    });
+    this.statistiques.envoyer('partie_commencee', { mode: 'locale', ...composition });
     this.afficherEtat(creerPartie(couleurs));
   }
 

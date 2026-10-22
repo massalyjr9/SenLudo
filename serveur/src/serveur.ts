@@ -8,16 +8,22 @@ import {
   DemandeDemarrage,
   DemandeJouer,
   DemandeRejoindre,
+  DemandeVoix,
   EtatPartie,
   InfoSalon,
   MESSAGES,
   MajPartie,
+  MessageVoix,
   ReponseEntree,
+  ReponseServeursIce,
   ReponseSimple,
+  SignalVoix,
+  TAILLE_SDP_MAX,
 } from 'ludo-senegal-moteur';
 import { Server, Socket } from 'socket.io';
 import { Limiteur } from './limiteur.js';
 import { Attendu, Salon, nettoyerNom } from './salon.js';
+import { FournisseurIce, sansRelais } from './turn.js';
 
 export interface OptionsServeur {
   port: number;
@@ -39,6 +45,10 @@ export interface OptionsServeur {
   maxActions: number;
   /** Durée de la fenêtre de régulation du débit (ms). */
   fenetreActions: number;
+  /** Nombre maximum de signaux du chat vocal par socket et par fenêtre (une connexion en demande une dizaine). */
+  maxSignauxVoix: number;
+  /** Serveurs relais (TURN) du chat vocal, avec des identifiants temporaires. */
+  serveursIce: FournisseurIce;
 }
 
 export const OPTIONS_PAR_DEFAUT: OptionsServeur = {
@@ -52,12 +62,16 @@ export const OPTIONS_PAR_DEFAUT: OptionsServeur = {
   maxSalons: 500,
   maxActions: 40,
   fenetreActions: 10 * 1000,
+  maxSignauxVoix: 120,
+  serveursIce: sansRelais,
 };
 
 const ALPHABET_CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LONGUEUR_CODE = 5;
-/** Les messages d'un jeu de Ludo tiennent dans quelques centaines d'octets. */
-const TAILLE_MESSAGE_MAX = 4 * 1024;
+/** Les messages du jeu tiennent dans quelques centaines d'octets, ceux du chat vocal dans quelques Ko. */
+const TAILLE_MESSAGE_MAX = 16 * 1024;
+/** Une ligne de candidat ICE fait une centaine de caractères. */
+const TAILLE_CANDIDAT_MAX = 1024;
 /** Même message pour un code inconnu et un salon déjà commencé, pour ne rien révéler. */
 const SALON_INDISPONIBLE = 'Ce salon n’est pas disponible.';
 const PARTIE_QUITTEE = 'Tu as quitté cette partie ou en as été disqualifié : tu ne peux plus y revenir.';
@@ -73,9 +87,27 @@ interface EvenementsServeur {
   [MESSAGES.majSalon]: (info: InfoSalon) => void;
   [MESSAGES.majPartie]: (maj: MajPartie) => void;
   [MESSAGES.exclu]: (avis: AvisExclusion) => void;
+  [MESSAGES.voixSignal]: (message: MessageVoix) => void;
 }
 
 type Rappel<T> = (reponse: T) => void;
+
+/** Ne laisse passer que des signaux WebRTC bien formés et de taille raisonnable. */
+function signalValide(signal: unknown): signal is SignalVoix {
+  if (!signal || typeof signal !== 'object') return false;
+  const s = signal as Record<string, unknown>;
+  if (s['type'] === 'offre' || s['type'] === 'reponse') {
+    return typeof s['sdp'] === 'string' && s['sdp'].length <= TAILLE_SDP_MAX;
+  }
+  if (s['type'] !== 'candidat' || !s['candidat'] || typeof s['candidat'] !== 'object') return false;
+  const c = s['candidat'] as Record<string, unknown>;
+  return (
+    typeof c['candidate'] === 'string' &&
+    c['candidate'].length <= TAILLE_CANDIDAT_MAX &&
+    (c['sdpMid'] === undefined || c['sdpMid'] === null || (typeof c['sdpMid'] === 'string' && c['sdpMid'].length <= 32)) &&
+    (c['sdpMLineIndex'] === undefined || c['sdpMLineIndex'] === null || Number.isInteger(c['sdpMLineIndex']))
+  );
+}
 
 /** Action automatique programmée pour un salon, et l'état de la partie pour lequel elle l'a été. */
 interface Attente {
@@ -104,6 +136,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
   /** Socket en cours de chaque place (« code:couleur »), pour ignorer la déconnexion d'un ancien socket. */
   const socketsActifs = new Map<string, string>();
   const limiteur = new Limiteur(config.maxActions, config.fenetreActions);
+  const limiteurVoix = new Limiteur(config.maxSignauxVoix, config.fenetreActions);
 
   const nouveauCode = (): string => {
     let code: string;
@@ -274,12 +307,38 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
       if (salon.jouer(socket.data.couleur, demande.cle).ok) diffuser(salon);
     });
 
+    socket.on(MESSAGES.voixEtat, (demande: DemandeVoix) => {
+      if (!sousLimite(socket)) return;
+      const salon = salonDe(socket);
+      if (!salon || !socket.data.couleur || typeof demande?.actif !== 'boolean') return;
+      if (salon.changerVoix(socket.data.couleur, demande.actif)) io.to(salon.code).emit(MESSAGES.majSalon, salon.info());
+    });
+
+    // Identifiants du relais TURN, seulement pour un joueur installé dans un salon.
+    socket.on(MESSAGES.voixServeurs, async (_demande: unknown, rappel?: unknown) => {
+      const repondreA = repondre<ReponseServeursIce>(rappel);
+      if (!sousLimite(socket) || !salonDe(socket)) return repondreA({ serveurs: [] });
+      repondreA({ serveurs: await config.serveursIce() });
+    });
+
+    // Relais d'un joueur à l'autre, seulement entre deux joueurs du même salon qui ont rejoint le vocal.
+    socket.on(MESSAGES.voixSignal, (message: MessageVoix) => {
+      if (!limiteurVoix.permettre(socket.id)) return;
+      const salon = salonDe(socket);
+      const de = socket.data.couleur;
+      if (!salon || !de || typeof message?.couleur !== 'string' || !signalValide(message.signal)) return;
+      if (!salon.enVoixEnsemble(de, message.couleur)) return;
+      const destinataire = io.sockets.sockets.get(socketsActifs.get(`${salon.code}:${message.couleur}`) ?? '');
+      destinataire?.emit(MESSAGES.voixSignal, { couleur: de, signal: message.signal });
+    });
+
     socket.on(MESSAGES.quitter, () => {
       quitterSalonActuel(socket);
     });
 
     socket.on('disconnect', () => {
       limiteur.oublier(socket.id);
+      limiteurVoix.oublier(socket.id);
       const salon = salonDe(socket);
       if (!salon || !socket.data.couleur) return;
       const cle = `${salon.code}:${socket.data.couleur}`;
@@ -297,6 +356,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
       if (maintenant - salon.derniereActivite >= duree) supprimer(salon.code);
     }
     limiteur.nettoyer(maintenant);
+    limiteurVoix.nettoyer(maintenant);
   }, 60 * 1000);
   nettoyage.unref();
 

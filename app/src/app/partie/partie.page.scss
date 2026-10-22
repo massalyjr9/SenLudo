@@ -22,6 +22,12 @@
   gap: 10px;
 }
 
+.micro.ouvert {
+  border-color: var(--ludo-or);
+  background: var(--ludo-or);
+  color: #10173a;
+}
+
 .consigne {
   flex: 1;
   margin: 0;
