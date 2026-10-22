@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AvisExclusion, InfoSalon, MESSAGES, MajPartie, MessageVoix, ReponseEntree, ReponseServeursIce, ReponseSimple } from 'ludo-senegal-moteur';
+import { AvisExclusion, InfoRecherche, InfoSalon, MESSAGES, MajPartie, MessageVoix, PartieTrouvee, ReponseEntree, ReponseServeursIce, ReponseSimple } from 'ludo-senegal-moteur';
 import { Socket, io } from 'socket.io-client';
 import { creerServeur } from '../src/serveur.js';
 
@@ -237,5 +237,45 @@ describe('Protections contre les abus', () => {
     await socket.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 });
     const dedans = (await socket.emitWithAck(MESSAGES.voixServeurs, {})) as ReponseServeursIce;
     expect(dedans.serveurs).toEqual(serveurs);
+  });
+
+  it('partie rapide : quatre joueurs en attente se retrouvent dans la même partie, qui démarre seule', async () => {
+    const joueurs = [client(), client(), client(), client()];
+    const trouvees = joueurs.map((j) => attendre<PartieTrouvee>(j, MESSAGES.partieTrouvee));
+    const parties = joueurs.map((j) => attendre<MajPartie>(j, MESSAGES.majPartie));
+
+    const premier = attendre<InfoRecherche>(joueurs[0], MESSAGES.majRecherche, (i) => i.enAttente === 3);
+    for (const [i, j] of joueurs.slice(0, 3).entries()) {
+      expect(((await j.emitWithAck(MESSAGES.chercher, { nom: `Joueur ${i}` })) as ReponseSimple).ok).toBe(true);
+    }
+    expect(await premier).toEqual({ enAttente: 3, taille: 4 });
+    await joueurs[3].emitWithAck(MESSAGES.chercher, { nom: 'Joueur 3' });
+
+    const resultats = await Promise.all(trouvees);
+    expect(new Set(resultats.map((r) => r.code)).size).toBe(1);
+    expect(resultats.map((r) => r.couleur)).toEqual(['ROUGE', 'VERT', 'JAUNE', 'BLEU']);
+    expect(resultats.filter((r) => r.hote)).toHaveLength(1);
+    expect(resultats.every((r) => r.humains === 4)).toBe(true);
+    const maj = await parties[2];
+    expect(maj.etat.joueurs).toHaveLength(4);
+    expect(serveur.salons.get(resultats[0].code)?.participants.every((p) => !p.bot)).toBe(true);
+  });
+
+  it('partie rapide : après l’attente maximale, deux joueurs partent avec des bots ; un départ libère la place', async () => {
+    await redemarrer({ attenteRapide: 300 });
+    const [awa, moussa, fatou] = [client(), client(), client()];
+    await awa.emitWithAck(MESSAGES.chercher, { nom: 'Awa' });
+    await fatou.emitWithAck(MESSAGES.chercher, { nom: 'Fatou' });
+    const seule = attendre<InfoRecherche>(awa, MESSAGES.majRecherche, (i) => i.enAttente === 1);
+    fatou.emit(MESSAGES.annulerRecherche);
+    await seule;
+
+    const trouvee = attendre<PartieTrouvee>(awa, MESSAGES.partieTrouvee);
+    await moussa.emitWithAck(MESSAGES.chercher, { nom: 'Moussa' });
+    const partie = await trouvee;
+    expect(partie.humains).toBe(2);
+    const salon = serveur.salons.get(partie.code)!;
+    expect(salon.demarre).toBe(true);
+    expect(salon.participants.filter((p) => p.bot)).toHaveLength(2);
   });
 });

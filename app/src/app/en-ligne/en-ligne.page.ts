@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { IonContent, IonIcon, IonInput, IonSpinner, IonToggle, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, arrowBack, copyOutline, enterOutline, play, refresh, star } from 'ionicons/icons';
+import { COULEURS } from 'ludo-senegal-moteur';
+import { add, arrowBack, copyOutline, enterOutline, people, play, refresh, star } from 'ionicons/icons';
 import { NOMS_COULEURS } from '../partie/libelles';
 import { PartieEnLigneService } from '../partie/partie-en-ligne.service';
 
@@ -31,6 +32,8 @@ export class EnLignePage {
   readonly codeCopie = signal(false);
 
   readonly salon = this.partie.salon;
+  readonly recherche = this.partie.recherche;
+  readonly couleurs = COULEURS;
   readonly nomValide = computed(() => this.nom().trim().length >= 2);
 
   readonly places = computed(() => {
@@ -50,7 +53,7 @@ export class EnLignePage {
   });
 
   constructor() {
-    addIcons({ add, arrowBack, copyOutline, enterOutline, play, refresh, star });
+    addIcons({ add, arrowBack, copyOutline, enterOutline, people, play, refresh, star });
     this.partie.preparer();
     // La partie a démarré : on passe sur le plateau.
     effect(() => {
@@ -69,6 +72,7 @@ export class EnLignePage {
   }
 
   retour() {
+    this.partie.annulerRecherche();
     this.navigation.navigateBack('/accueil');
   }
 
@@ -80,6 +84,14 @@ export class EnLignePage {
     } catch {
       // Copie impossible : le code reste affiché.
     }
+  }
+
+  async chercherPartie() {
+    await this.action(() => this.partie.chercherPartie(this.nom().trim()), 'Connexion au serveur…');
+  }
+
+  annulerRecherche() {
+    this.partie.annulerRecherche();
   }
 
   async creer() {

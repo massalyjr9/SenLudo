@@ -125,7 +125,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 ### Écrans (`app.routes.ts`)
 - `/accueil` : partie contre l'ordinateur (couleur, nombre de joueurs, niveau Facile/Normal/Difficile) ou entre amis sur le même téléphone, reprise d'une partie sauvegardée, accès au jeu en ligne et aux règles, choix du thème et des sons.
 - `/partie/locale` et `/partie/en-ligne` : la même page (`partie.page.ts`) avec deux contrôleurs.
-- `/en-ligne` : créer un salon (2 à 4 places) ou rejoindre avec un code.
+- `/en-ligne` : partie rapide (file d'attente, compteur « 2 / 4 joueurs »), créer un salon (2 à 4 places) ou rejoindre avec un code.
 - `/regles` : règles expliquées.
 
 ### Architecture de la partie
@@ -146,6 +146,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 ## 9. Serveur en ligne
 
 - Salons à code de 5 caractères, 2 à 4 places (à 2 : rouge contre jaune). L'hôte démarre, avec ou sans bots pour compléter.
+- Partie rapide (`serveur/src/file-attente.ts`) : file d'attente commune ; dès que 4 joueurs attendent, le serveur crée un salon et démarre la partie. Si le premier attend depuis 45 s et qu'au moins 2 joueurs sont là, la partie part avec des bots aux places vides (options `tailleRapide`, `attenteRapide`). Messages `recherche:chercher`, `recherche:annuler`, `recherche:maj`, `recherche:trouvee`.
 - Le serveur lance le dé et valide chaque coup avec le moteur.
 - Délais : 10 s pour lancer, 15 s pour choisir un coup ; passé ce délai, le serveur joue à la place du joueur. Chaque tour où le serveur a dû jouer à sa place lui coûte une chance (cumulées sur la partie) ; après 4 chances perdues, il est disqualifié : ses pions quittent le plateau et il est classé dernier. Quitter pendant la partie disqualifie tout de suite. Un joueur disqualifié ne peut pas revenir. La partie continue jusqu'au classement complet, et s'arrête dès qu'aucun humain n'est plus en course.
 - Chat vocal (WebRTC, audio direct entre téléphones) : le serveur garde qui l'a rejoint (`voix` dans `JoueurSalon`) et relaie seulement les signaux de mise en relation (`voix:etat`, `voix:signal`), entre deux joueurs du même salon qui l'ont rejoint, avec une limite de débit séparée. Relais TURN de Cloudflare (`serveur/src/turn.ts`) : le serveur demande des identifiants valables 24 h avec `TURN_CLE_ID` et `TURN_JETON_API` (secrets Render), les garde en cache et les donne aux joueurs d'un salon (`voix:serveurs`). Sans ces variables, l'app se rabat sur les serveurs STUN de `environment.serveursIce`.
@@ -159,7 +160,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 |---|---|---|
 | `moteur` | `npm test`, `npm run typecheck` | 127 tests : règles (44, dont coup automatique), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
 | `app` | `npm test` | 14 tests : géométrie du plateau, libellés des choix, configuration de l'accueil |
-| `serveur` | `npm test` | 35 tests : limiteur, logique des salons, chat vocal, relais TURN, intégration Socket.IO avec de vrais clients |
+| `serveur` | `npm test` | 40 tests : limiteur, logique des salons, file d'attente, chat vocal, relais TURN, intégration Socket.IO avec de vrais clients |
 
 ## 11. Historique des étapes
 
@@ -174,6 +175,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 9. Niveaux du bot : Facile, Normal, Difficile ; sons.
 10. Coup automatique quand le joueur n'a pas de vrai choix.
 11. Chat vocal en ligne (WebRTC), permissions micro Android et iOS.
+12. Partie rapide : file d'attente, partie à 4 lancée automatiquement.
 
 ## 12. Prochaines étapes
 

@@ -7,13 +7,16 @@ import {
   DemandeCreation,
   DemandeDemarrage,
   DemandeJouer,
+  DemandeRecherche,
   DemandeRejoindre,
   DemandeVoix,
   EtatPartie,
+  InfoRecherche,
   InfoSalon,
   MESSAGES,
   MajPartie,
   MessageVoix,
+  PartieTrouvee,
   ReponseEntree,
   ReponseServeursIce,
   ReponseSimple,
@@ -21,6 +24,7 @@ import {
   TAILLE_SDP_MAX,
 } from 'ludo-senegal-moteur';
 import { Server, Socket } from 'socket.io';
+import { FileAttente } from './file-attente.js';
 import { Limiteur } from './limiteur.js';
 import { Attendu, Salon, nettoyerNom } from './salon.js';
 import { FournisseurIce, sansRelais } from './turn.js';
@@ -49,6 +53,10 @@ export interface OptionsServeur {
   maxSignauxVoix: number;
   /** Serveurs relais (TURN) du chat vocal, avec des identifiants temporaires. */
   serveursIce: FournisseurIce;
+  /** Nombre de joueurs d'une partie rapide. */
+  tailleRapide: number;
+  /** Attente après laquelle une partie rapide part avec au moins deux joueurs, complétée par des bots (ms). */
+  attenteRapide: number;
 }
 
 export const OPTIONS_PAR_DEFAUT: OptionsServeur = {
@@ -64,6 +72,8 @@ export const OPTIONS_PAR_DEFAUT: OptionsServeur = {
   fenetreActions: 10 * 1000,
   maxSignauxVoix: 120,
   serveursIce: sansRelais,
+  tailleRapide: 4,
+  attenteRapide: 45 * 1000,
 };
 
 const ALPHABET_CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -88,6 +98,8 @@ interface EvenementsServeur {
   [MESSAGES.majPartie]: (maj: MajPartie) => void;
   [MESSAGES.exclu]: (avis: AvisExclusion) => void;
   [MESSAGES.voixSignal]: (message: MessageVoix) => void;
+  [MESSAGES.majRecherche]: (info: InfoRecherche) => void;
+  [MESSAGES.partieTrouvee]: (partie: PartieTrouvee) => void;
 }
 
 type Rappel<T> = (reponse: T) => void;
@@ -137,6 +149,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
   const socketsActifs = new Map<string, string>();
   const limiteur = new Limiteur(config.maxActions, config.fenetreActions);
   const limiteurVoix = new Limiteur(config.maxSignauxVoix, config.fenetreActions);
+  const file = new FileAttente(config.tailleRapide, config.attenteRapide);
 
   const nouveauCode = (): string => {
     let code: string;
@@ -229,6 +242,44 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
     diffuser(salon);
   };
 
+  /** Dit à chaque joueur en attente combien ils sont. */
+  const annoncerFile = () => {
+    const info: InfoRecherche = { enAttente: file.longueur, taille: file.taille };
+    for (const id of file.ids()) io.sockets.sockets.get(id)?.emit(MESSAGES.majRecherche, info);
+  };
+
+  /** Place dans un nouveau salon chaque groupe prêt de la file d'attente, et lance la partie. */
+  const former = () => {
+    let forme = false;
+    for (let groupe = file.prendreGroupe(); groupe; groupe = file.prendreGroupe()) {
+      forme = true;
+      const presents = groupe.flatMap((a) => {
+        const socket = io.sockets.sockets.get(a.id);
+        return socket?.connected ? [{ socket, nom: a.nom }] : [];
+      });
+      if (presents.length < 2 || salons.size >= config.maxSalons) {
+        presents.forEach(({ socket, nom }) => file.ajouter(socket.id, nom));
+        if (salons.size >= config.maxSalons) break;
+        continue;
+      }
+      const salon = new Salon(nouveauCode(), config.tailleRapide, () => randomInt(1, 7));
+      salons.set(salon.code, salon);
+      presents.forEach(({ socket, nom }, i) => {
+        const resultat = salon.ajouter(nom);
+        if (!resultat.ok) return;
+        const { couleur, jeton } = resultat.valeur;
+        socket.data.code = salon.code;
+        socket.data.couleur = couleur;
+        socket.join(salon.code);
+        socketsActifs.set(`${salon.code}:${couleur}`, socket.id);
+        socket.emit(MESSAGES.partieTrouvee, { code: salon.code, couleur, jeton, humains: presents.length, hote: i === 0 });
+      });
+      salon.demarrer(salon.hote!, true);
+      diffuser(salon);
+    }
+    if (forme) annoncerFile();
+  };
+
   const salonDe = (socket: Socket): Salon | undefined => (socket.data.code ? salons.get(socket.data.code) : undefined);
 
   const repondre = <T>(rappel: unknown): Rappel<T> =>
@@ -248,6 +299,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
         return repondreA({ ok: false, erreur: 'Le serveur est plein. Réessaie dans quelques minutes.' });
       }
 
+      file.retirer(socket.id);
       quitterSalonActuel(socket);
       const salon = new Salon(nouveauCode(), demande.nombreJoueurs, () => randomInt(1, 7));
       salons.set(salon.code, salon);
@@ -277,6 +329,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
       const nom = nettoyerNom(demande?.nom);
       if (!nom) return repondreA({ ok: false, erreur: 'Choisis un nom de 2 lettres ou plus.' });
 
+      file.retirer(socket.id);
       quitterSalonActuel(socket);
       const resultat = salon.ajouter(nom);
       if (!resultat.ok) return repondreA({ ok: false, erreur: SALON_INDISPONIBLE });
@@ -305,6 +358,25 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
       const salon = salonDe(socket);
       if (!salon || !socket.data.couleur || typeof demande?.cle !== 'string' || demande.cle.length > 64) return;
       if (salon.jouer(socket.data.couleur, demande.cle).ok) diffuser(salon);
+    });
+
+    socket.on(MESSAGES.chercher, (demande: DemandeRecherche, rappel?: unknown) => {
+      const repondreA = repondre<ReponseSimple>(rappel);
+      if (!sousLimite(socket)) return repondreA({ ok: false, erreur: 'Trop d’actions. Patiente un instant.' });
+      const nom = nettoyerNom(demande?.nom);
+      if (!nom) return repondreA({ ok: false, erreur: 'Choisis un nom de 2 lettres ou plus.' });
+      if (salons.size >= config.maxSalons || file.longueur >= config.maxSalons * config.tailleRapide) {
+        return repondreA({ ok: false, erreur: 'Le serveur est plein. Réessaie dans quelques minutes.' });
+      }
+      quitterSalonActuel(socket);
+      file.ajouter(socket.id, nom);
+      repondreA({ ok: true });
+      annoncerFile();
+      former();
+    });
+
+    socket.on(MESSAGES.annulerRecherche, () => {
+      if (file.retirer(socket.id)) annoncerFile();
     });
 
     socket.on(MESSAGES.voixEtat, (demande: DemandeVoix) => {
@@ -339,6 +411,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
     socket.on('disconnect', () => {
       limiteur.oublier(socket.id);
       limiteurVoix.oublier(socket.id);
+      if (file.retirer(socket.id)) annoncerFile();
       const salon = salonDe(socket);
       if (!salon || !socket.data.couleur) return;
       const cle = `${salon.code}:${socket.data.couleur}`;
@@ -359,6 +432,11 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
     limiteurVoix.nettoyer(maintenant);
   }, 60 * 1000);
   nettoyage.unref();
+  // Les parties rapides qui attendent depuis trop longtemps partent avec des bots.
+  const recherche = setInterval(() => {
+    if (file.longueur > 0) former();
+  }, 1000);
+  recherche.unref();
 
   return {
     io,
@@ -370,6 +448,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
     fermer: () =>
       new Promise<void>((fin) => {
         clearInterval(nettoyage);
+        clearInterval(recherche);
         for (const code of [...salons.keys()]) supprimer(code);
         io.close(() => fin());
       }),

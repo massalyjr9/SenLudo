@@ -68,6 +68,30 @@ export interface DemandeJouer {
   cle: string;
 }
 
+/** Partie rapide : entrer dans la file d'attente pour être placé avec d'autres joueurs. */
+export interface DemandeRecherche {
+  nom: string;
+}
+
+/** Envoyé aux joueurs en file d'attente à chaque arrivée ou départ. */
+export interface InfoRecherche {
+  /** Joueurs qui attendent, soi compris. */
+  enAttente: number;
+  /** Nombre de joueurs d'une partie rapide. */
+  taille: number;
+}
+
+/** Envoyé à chaque joueur placé dans une partie rapide, juste avant qu'elle démarre. */
+export interface PartieTrouvee {
+  code: string;
+  couleur: Couleur;
+  jeton: string;
+  /** Joueurs humains de la partie (les autres places sont des bots). */
+  humains: number;
+  /** Vrai pour un seul joueur de la partie, celui qui la compte dans les statistiques. */
+  hote: boolean;
+}
+
 /** Rejoindre ou quitter le chat vocal du salon. */
 export interface DemandeVoix {
   actif: boolean;
@@ -123,4 +147,8 @@ export const MESSAGES = {
   voixEtat: 'voix:etat',
   voixSignal: 'voix:signal',
   voixServeurs: 'voix:serveurs',
+  chercher: 'recherche:chercher',
+  annulerRecherche: 'recherche:annuler',
+  majRecherche: 'recherche:maj',
+  partieTrouvee: 'recherche:trouvee',
 } as const;

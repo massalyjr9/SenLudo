@@ -28,6 +28,11 @@ const serveur = creerServeur({
 
 const port = await serveur.ecouter();
 console.log(`Serveur de parties prêt sur le port ${port}`);
+console.log(
+  process.env.TURN_CLE_ID && process.env.TURN_JETON_API
+    ? 'Relais TURN du chat vocal : Cloudflare'
+    : 'Relais TURN du chat vocal : aucun (TURN_CLE_ID ou TURN_JETON_API absente)',
+);
 
 const arreter = async () => {
   await serveur.fermer();

@@ -47,6 +47,21 @@
         }
         <button type="button" class="bouton-jeu discret large" (click)="quitter()">Quitter le salon</button>
       </section>
+    } @else if (recherche(); as r) {
+      <section class="carte-jeu bloc recherche" aria-live="polite">
+        <h2>Recherche de joueurs</h2>
+        <ul class="sieges" [attr.aria-label]="r.enAttente + ' joueurs sur ' + r.taille">
+          @for (couleur of couleurs.slice(0, r.taille); track couleur; let i = $index) {
+            <li [class]="'c-' + couleur" [class.occupe]="i < r.enAttente"></li>
+          }
+        </ul>
+        <p class="compteur titre-jeu">{{ r.enAttente }} / {{ r.taille }} joueurs</p>
+        <p class="aide texte-doux">
+          <ion-spinner name="dots" /> La partie démarre dès que vous êtes {{ r.taille }}.
+        </p>
+        <p class="aide texte-doux petit">Si l'attente dure, l'ordi complète les places vides.</p>
+        <button type="button" class="bouton-jeu discret large" (click)="annulerRecherche()">Annuler</button>
+      </section>
     } @else {
       @if (session(); as sess) {
         <button type="button" class="bouton-jeu or large" [disabled]="enCours()" (click)="reprendre()">
@@ -64,6 +79,14 @@
           [value]="nom()"
           (ionInput)="nom.set($event.detail.value ?? '')"
         />
+      </section>
+
+      <section class="carte-jeu bloc">
+        <h2>Partie rapide</h2>
+        <p class="aide texte-doux">Joue à 4 avec les premiers joueurs disponibles.</p>
+        <button type="button" class="bouton-jeu or large" [disabled]="!nomValide() || enCours()" (click)="chercherPartie()">
+          <ion-icon name="people" /> Trouver des joueurs
+        </button>
       </section>
 
       <section class="carte-jeu bloc">

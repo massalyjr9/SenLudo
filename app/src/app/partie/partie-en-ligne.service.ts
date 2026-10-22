@@ -5,11 +5,14 @@ import {
   Couleur,
   DemandeCreation,
   DemandeDemarrage,
+  DemandeRecherche,
   DemandeRejoindre,
   EtatPartie,
+  InfoRecherche,
   InfoSalon,
   MESSAGES,
   MajPartie,
+  PartieTrouvee,
   ReponseEntree,
   ReponseServeursIce,
   ReponseSimple,
@@ -42,6 +45,8 @@ export class PartieEnLigneService extends ControleurPartie {
   readonly connecte = signal(false);
   /** Heure locale (ms) à laquelle le serveur jouera à la place du joueur actif, et durée du délai. */
   readonly delai = signal<{ echeance: number; total: number } | null>(null);
+  /** Partie rapide : joueurs en file d'attente, ou null si on ne cherche pas. */
+  readonly recherche = signal<InfoRecherche | null>(null);
   /** Message reçu quand le serveur nous a disqualifiés pour inactivité. */
   readonly exclusion = signal<string | null>(null);
   readonly couleursLocales = computed(() => {
@@ -59,6 +64,10 @@ export class PartieEnLigneService extends ControleurPartie {
   private readonly statistiques = inject(StatistiquesService);
   /** Heure à laquelle on a vu la partie démarrer, pour sa durée. */
   private debut: number | null = null;
+  /** Nom utilisé pour la partie rapide, pour reprendre la recherche après une coupure. */
+  private nomRecherche: string | null = null;
+  /** Une partie rapide vient d'être trouvée : la prochaine mise à jour du salon est son départ. */
+  private partieRapideTrouvee = false;
 
   async creer(nom: string, nombreJoueurs: number): Promise<string | null> {
     const demande: DemandeCreation = { nom, nombreJoueurs };
@@ -77,6 +86,25 @@ export class PartieEnLigneService extends ControleurPartie {
     const erreur = this.entrer(await this.demander<ReponseEntree>(MESSAGES.rejoindre, demande), nom);
     if (!erreur) this.statistiques.envoyer(demande.jeton ? 'salon_repris' : 'salon_rejoint');
     return erreur;
+  }
+
+  /** Partie rapide : attend d'autres joueurs, la partie démarre seule quand ils sont assez. */
+  async chercherPartie(nom: string): Promise<string | null> {
+    const demande: DemandeRecherche = { nom };
+    const reponse = await this.demander<ReponseSimple>(MESSAGES.chercher, demande);
+    if (!reponse.ok) return reponse.erreur;
+    this.nomRecherche = nom;
+    this.recherche.update((info) => info ?? { enAttente: 1, taille: 4 });
+    this.statistiques.envoyer('recherche_lancee');
+    return null;
+  }
+
+  annulerRecherche() {
+    if (!this.recherche()) return;
+    this.socket?.emit(MESSAGES.annulerRecherche);
+    this.recherche.set(null);
+    this.nomRecherche = null;
+    this.statistiques.envoyer('recherche_annulee');
   }
 
   /** Reprend la dernière session après une fermeture de l'app ou une coupure réseau. */
@@ -114,6 +142,7 @@ export class PartieEnLigneService extends ControleurPartie {
   }
 
   private oublier() {
+    this.annulerRecherche();
     effacerSession();
     this.salon.set(null);
     this.maCouleur.set(null);
@@ -212,14 +241,18 @@ export class PartieEnLigneService extends ControleurPartie {
       this.connecte.set(true);
       // Après une coupure, on reprend sa place avec le jeton.
       if (connexions > 1 && this.maCouleur()) this.reprendre();
+      else if (connexions > 1 && this.recherche() && this.nomRecherche) {
+        this.socket?.emit(MESSAGES.chercher, { nom: this.nomRecherche } satisfies DemandeRecherche);
+      }
     });
     socket.on('disconnect', () => this.connecte.set(false));
 
     socket.on(MESSAGES.majSalon, (salon: InfoSalon) => {
       // Durée connue seulement si on a vu la partie démarrer (pas après une reconnexion).
       const precedent = this.salon();
-      if (salon.demarre && precedent && !precedent.demarre) this.debut = Date.now();
+      if (salon.demarre && ((precedent && !precedent.demarre) || this.partieRapideTrouvee)) this.debut = Date.now();
       else if (!precedent) this.debut = null;
+      this.partieRapideTrouvee = false;
       this.salon.set(salon);
       this.joueurs.set(
         salon.joueurs.map((j) => ({
@@ -241,6 +274,25 @@ export class PartieEnLigneService extends ControleurPartie {
       if (maj.action?.type === 'LANCER') this.afficherLancer(maj.action.valeur, maj.etat);
       else if (maj.action?.type === 'COUP' && avant) this.afficherCoup(avant, maj.action.coup, maj.etat);
       else this.afficherEtat(maj.etat);
+    });
+
+    socket.on(MESSAGES.majRecherche, (info: InfoRecherche) => {
+      if (this.recherche()) this.recherche.set(info);
+    });
+
+    // Arrive juste avant le salon et la partie : on prend sa place comme après « Rejoindre ».
+    socket.on(MESSAGES.partieTrouvee, (partie: PartieTrouvee) => {
+      const nom = this.nomRecherche ?? '';
+      this.recherche.set(null);
+      this.nomRecherche = null;
+      this.partieRapideTrouvee = true;
+      this.maCouleur.set(partie.couleur);
+      ecrireSession({ code: partie.code, jeton: partie.jeton, nom });
+      this.statistiques.envoyer('partie_trouvee', { humains: partie.humains });
+      if (!partie.hote) return;
+      // Envoyé par un seul joueur : une partie n'est comptée qu'une fois.
+      this.posthog.logInfo('online game started', { game_mode: 'quick', player_count: 4, bot_count: 4 - partie.humains });
+      this.statistiques.envoyer('partie_commencee', { mode: 'en_ligne', rapide: true, joueurs: 4, humains: partie.humains, ordis: 4 - partie.humains });
     });
 
     socket.on(MESSAGES.exclu, (avis: AvisExclusion) => {
