@@ -40,6 +40,11 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24"
+      # Statistiques PostHog (lues par « npm run build », à la place du fichier app/.env) : à saisir dans le tableau de bord Render.
+      - key: NG_APP_POSTHOG_PROJECT_TOKEN
+        sync: false
+      - key: NG_APP_POSTHOG_HOST
+        sync: false
     headers:
       # Le service worker et le manifeste doivent toujours être relus pour que les mises à jour arrivent.
       - path: /ngsw-worker.js
