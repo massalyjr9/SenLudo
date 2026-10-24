@@ -48,6 +48,9 @@ import { DeComponent } from './de.component';
           </span>
         }
       </div>
+      @if (phrase(); as texte) {
+        <span class="bulle" [class.dessous]="bulleEnDessous()" role="status">{{ texte }}</span>
+      }
       @if (actif()) {
         <button
           type="button"
@@ -90,6 +93,33 @@ import { DeComponent } from './de.component';
       &.disqualifie { opacity: 0.45; }
       &.disqualifie .avatar { filter: grayscale(1); }
       &.disqualifie .nom { text-decoration: line-through; }
+    }
+
+    .bulle {
+      position: absolute;
+      z-index: 2;
+      bottom: calc(100% - 4px);
+      left: 10px;
+      max-width: 90%;
+      padding: 5px 10px;
+      border: 2px solid var(--couleur);
+      border-radius: 14px 14px 14px 4px;
+      background: var(--ludo-carte);
+      font-size: 14px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+      animation: apparition 200ms ease-out;
+      pointer-events: none;
+    }
+    .droite .bulle { left: auto; right: 10px; border-radius: 14px 14px 4px 14px; }
+    .bulle.dessous { top: calc(100% - 4px); bottom: auto; border-radius: 4px 14px 14px 14px; }
+    .droite .bulle.dessous { border-radius: 14px 4px 14px 14px; }
+
+    @keyframes apparition {
+      from { opacity: 0; transform: translateY(6px) scale(0.9); }
     }
 
     .etat-joueur {
@@ -186,7 +216,7 @@ import { DeComponent } from './de.component';
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .carte, .lanceur.pret { transition: none; animation: none; }
+      .carte, .lanceur.pret, .bulle { transition: none; animation: none; }
     }
   `,
   imports: [IonIcon, DeComponent],
@@ -203,6 +233,10 @@ export class CarteJoueurComponent {
   readonly peutLancer = input(false);
   /** Chat vocal : le joueur parle en ce moment. */
   readonly parle = input(false);
+  /** En ligne : phrase rapide que le joueur vient d'envoyer. */
+  readonly phrase = input<string | null>(null);
+  /** Cartes du haut de l'écran : la bulle s'ouvre vers le bas, sous la barre. */
+  readonly bulleEnDessous = input(false);
   readonly lancer = output<void>();
 
   /** En ligne : chances restantes avant la disqualification, en cœurs pleins puis vides. */

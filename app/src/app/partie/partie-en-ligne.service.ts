@@ -12,6 +12,8 @@ import {
   InfoSalon,
   MESSAGES,
   MajPartie,
+  MessagePhrase,
+  PHRASES_RAPIDES,
   PartieTrouvee,
   ReponseEntree,
   ReponseServeursIce,
@@ -30,6 +32,8 @@ const CLE_SESSION = 'ludo-senegal.session-en-ligne';
 const DELAI_REPONSE = 8000;
 /** Un serveur endormi (hébergement gratuit) peut mettre jusqu'à une minute à se réveiller. */
 const DELAI_REVEIL = 75000;
+/** Durée d'affichage d'une phrase rapide sur la carte du joueur. */
+const DUREE_PHRASE = 3000;
 
 interface Session {
   code: string;
@@ -47,6 +51,8 @@ export class PartieEnLigneService extends ControleurPartie {
   readonly delai = signal<{ echeance: number; total: number } | null>(null);
   /** Partie rapide : joueurs en file d'attente, ou null si on ne cherche pas. */
   readonly recherche = signal<InfoRecherche | null>(null);
+  /** Dernière phrase rapide de chaque joueur, le temps de l'afficher. */
+  readonly phrases = signal<Partial<Record<Couleur, string>>>({});
   /** Message reçu quand le serveur nous a disqualifiés pour inactivité. */
   readonly exclusion = signal<string | null>(null);
   readonly couleursLocales = computed(() => {
@@ -66,6 +72,7 @@ export class PartieEnLigneService extends ControleurPartie {
   private debut: number | null = null;
   /** Nom utilisé pour la partie rapide, pour reprendre la recherche après une coupure. */
   private nomRecherche: string | null = null;
+  private readonly minuteriesPhrases = new Map<Couleur, ReturnType<typeof setTimeout>>();
   /** Une partie rapide vient d'être trouvée : la prochaine mise à jour du salon est son départ. */
   private partieRapideTrouvee = false;
 
@@ -149,6 +156,19 @@ export class PartieEnLigneService extends ControleurPartie {
     this.etat.set(null);
     this.delai.set(null);
     this.dernierEtatRecu = null;
+  }
+
+  /** Partie finie : demande la revanche. Elle démarre quand tous les joueurs présents l'ont demandée. */
+  async demanderRevanche(): Promise<string | null> {
+    const reponse = await this.demander<ReponseSimple>(MESSAGES.revanche, {});
+    if (!reponse.ok) return reponse.erreur;
+    this.statistiques.envoyer('revanche_demandee');
+    return null;
+  }
+
+  envoyerPhrase(indice: number) {
+    this.socket?.emit(MESSAGES.phrase, { indice });
+    this.statistiques.envoyer('phrase_envoyee', { indice });
   }
 
   lancer() {
@@ -263,12 +283,18 @@ export class PartieEnLigneService extends ControleurPartie {
           chancesPerdues: j.chancesPerdues,
           disqualifie: j.disqualifie,
           voix: j.voix,
+          revanche: j.revanche,
         })),
       );
     });
 
     socket.on(MESSAGES.majPartie, (maj: MajPartie) => {
       const avant = this.dernierEtatRecu;
+      // Revanche : une nouvelle partie succède à celle qui était finie.
+      if (avant?.phase === 'TERMINEE' && maj.etat.phase !== 'TERMINEE') {
+        this.debut = Date.now();
+        this.statistiques.envoyer('revanche_lancee', { joueurs: maj.etat.joueurs.length });
+      }
       this.dernierEtatRecu = maj.etat;
       this.delai.set(maj.delai ? { echeance: Date.now() + maj.delai.restant, total: maj.delai.total } : null);
       if (maj.action?.type === 'LANCER') this.afficherLancer(maj.action.valeur, maj.etat);
@@ -293,6 +319,19 @@ export class PartieEnLigneService extends ControleurPartie {
       // Envoyé par un seul joueur : une partie n'est comptée qu'une fois.
       this.posthog.logInfo('online game started', { game_mode: 'quick', player_count: 4, bot_count: 4 - partie.humains });
       this.statistiques.envoyer('partie_commencee', { mode: 'en_ligne', rapide: true, joueurs: 4, humains: partie.humains, ordis: 4 - partie.humains });
+    });
+
+    socket.on(MESSAGES.phrase, (message: MessagePhrase) => {
+      const texte = PHRASES_RAPIDES[message?.indice];
+      if (!texte) return;
+      const couleur = message.couleur;
+      this.phrases.update((phrases) => ({ ...phrases, [couleur]: texte }));
+      // Une nouvelle phrase du même joueur remplace la précédente et repart pour toute la durée.
+      clearTimeout(this.minuteriesPhrases.get(couleur));
+      this.minuteriesPhrases.set(
+        couleur,
+        setTimeout(() => this.phrases.update(({ [couleur]: _retiree, ...reste }) => reste), DUREE_PHRASE),
+      );
     });
 
     socket.on(MESSAGES.exclu, (avis: AvisExclusion) => {

@@ -19,6 +19,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Liens d'invitation (https://senludo.onrender.com/r/CODE) : ouvrent l'app si elle est installée. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="senludo.onrender.com" android:pathPrefix="/r/" />
+            </intent-filter>
         </activity>
 
         <provider

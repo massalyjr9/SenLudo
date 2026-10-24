@@ -141,7 +141,10 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 - Cartes joueurs dans les coins, à côté de chaque base ; compteur de pions arrivés.
 - En ligne : chrono du tour visible, bouton Quitter avec confirmation, retour à l'écran en ligne si on est exclu.
 - En ligne : bouton micro dans la barre (`VoixService`). Premier appui : rejoindre le chat vocal (micro et écoute) ; ensuite il coupe ou rétablit le micro. Badge micro sur la carte des joueurs présents, avatar qui brille quand le joueur parle.
-- Écran de victoire avec confettis, Rejouer ou Accueil.
+- Écran de victoire avec confettis, Rejouer ou Accueil. En ligne : Revanche (on voit qui l'a demandée et qui on attend), Nouvelle partie ou Accueil.
+- En ligne : bouton bulle dans la barre pour envoyer une phrase rapide, affichée 3 s dans une bulle sur la carte du joueur.
+- Réglages sur l'accueil (`ReglagesService`) : vitesse Lente / Normale / Rapide (multiplie les animations et l'attente des bots) et lancer du dé automatique.
+- Lien d'invitation `https://senludo.onrender.com/r/CODE` (route `r/:invitation`) : boutons WhatsApp et Partager dans le salon. Le lien entre directement dans le salon si le nom est connu. Dans l'app installée, `appUrlOpen` ouvre le salon (filtre d'intention Android déjà en place). Il reste à publier `.well-known/assetlinks.json` (empreinte SHA-256 de la clé de signature Android) et `apple-app-site-association` avec le domaine associé dans Xcode ; sans eux, le lien ouvre la version web, qui marche aussi.
 - Orientation portrait, icône et écran de démarrage générés depuis `app/assets/sources/`.
 
 ## 9. Serveur en ligne
@@ -149,8 +152,10 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 - Salons à code de 5 caractères, 2 à 4 places (à 2 : rouge contre jaune). L'hôte démarre, avec ou sans bots pour compléter.
 - Partie rapide (`serveur/src/file-attente.ts`) : file d'attente commune ; dès que 4 joueurs attendent, le serveur crée un salon et démarre la partie. Si le premier attend depuis 45 s et qu'au moins 2 joueurs sont là, la partie part avec des bots aux places vides (options `tailleRapide`, `attenteRapide`). Messages `recherche:chercher`, `recherche:annuler`, `recherche:maj`, `recherche:trouvee`.
 - Le serveur lance le dé et valide chaque coup avec le moteur.
-- Délais : 10 s pour lancer, 15 s pour choisir un coup ; passé ce délai, le serveur joue à la place du joueur. Chaque tour où le serveur a dû jouer à sa place lui coûte une chance (cumulées sur la partie) ; après 4 chances perdues, il est disqualifié : ses pions quittent le plateau et il est classé dernier. Quitter pendant la partie disqualifie tout de suite. Un joueur disqualifié ne peut pas revenir. La partie continue jusqu'au classement complet, et s'arrête dès qu'aucun humain n'est plus en course.
+- Délais : 25 s pour lancer, 30 s pour choisir un coup ; passé ce délai, le serveur joue à la place du joueur, puis enchaîne la suite de son tour sans nouveau délai (sinon un absent avec plusieurs essais bloquerait la partie). Chaque tour où le serveur a dû jouer à sa place lui coûte une chance (cumulées sur la partie) ; après 4 chances perdues, il est disqualifié : ses pions quittent le plateau et il est classé dernier. Quitter pendant la partie disqualifie tout de suite. Un joueur disqualifié ne peut pas revenir. La partie continue jusqu'au classement complet, et s'arrête dès qu'aucun humain n'est plus en course.
 - Chat vocal (WebRTC, audio direct entre téléphones) : le serveur garde qui l'a rejoint (`voix` dans `JoueurSalon`) et relaie seulement les signaux de mise en relation (`voix:etat`, `voix:signal`), entre deux joueurs du même salon qui l'ont rejoint, avec une limite de débit séparée. Relais TURN de Cloudflare (`serveur/src/turn.ts`) : le serveur demande des identifiants valables 24 h avec `TURN_CLE_ID` et `TURN_JETON_API` (secrets Render), les garde en cache et les donne aux joueurs d'un salon (`voix:serveurs`). Sans ces variables, l'app se rabat sur les serveurs STUN de `environment.serveursIce`.
+- Revanche (`partie:revanche`) : une fois la partie finie, chaque joueur la demande ; elle démarre dans le même salon quand tous les humains encore présents l'ont demandée. La place d'un joueur parti est prise par un bot, chances et disqualifications repartent de zéro (`revanche` dans `JoueurSalon`).
+- Phrases rapides (`partie:phrase`) : seul l'indice dans `PHRASES_RAPIDES` (protocole) circule, pas de texte libre ; 5 par 10 s au plus, réservées aux humains encore dans la partie.
 - Jeton de reconnexion par joueur. Salons supprimés après 2 h (10 min s'ils n'ont pas démarré).
 - Sécurité : CORS fermé en production, plafond de 500 salons, limite de 40 actions par 10 s, messages bornés, messages d'erreur neutres. Détail dans `serveur/README.md`.
 - Render en offre gratuite : le serveur s'endort, son réveil peut prendre jusqu'à une minute (l'app attend 75 s et affiche un message).
@@ -159,9 +164,9 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 
 | Partie | Commande | Contenu |
 |---|---|---|
-| `moteur` | `npm test`, `npm run typecheck` | 127 tests : règles (44, dont coup automatique), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
-| `app` | `npm test` | 14 tests : géométrie du plateau, libellés des choix, configuration de l'accueil |
-| `serveur` | `npm test` | 40 tests : limiteur, logique des salons, file d'attente, chat vocal, relais TURN, intégration Socket.IO avec de vrais clients |
+| `moteur` | `npm test`, `npm run typecheck` | 154 tests : règles (dont coup automatique et essais sans pion en jeu), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
+| `app` | `npm test` | 16 tests : géométrie du plateau, libellés des choix, configuration de l'accueil, liens d'invitation |
+| `serveur` | `npm test` | 49 tests : limiteur, logique des salons, revanche, phrases rapides, file d’attente, chat vocal, relais TURN, intégration Socket.IO avec de vrais clients |
 
 ## 11. Historique des étapes
 
@@ -177,6 +182,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 10. Coup automatique quand le joueur n'a pas de vrai choix.
 11. Chat vocal en ligne (WebRTC), permissions micro Android et iOS.
 12. Partie rapide : file d'attente, partie à 4 lancée automatiquement.
+13. Essais en plus (1 à 5, secrets) pour sortir sans pion en jeu ; délais de 25 s et 30 s ; lien d'invitation WhatsApp, revanche, phrases rapides, vitesse et lancer automatique.
 
 ## 12. Prochaines étapes
 
@@ -185,9 +191,9 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 3. Politique de confidentialité, comptes développeur, fiches des stores, publication.
 
 ### Idées d'amélioration discutées (non commencées)
-- Fluidité : vitesse d'animation réglable, lancer automatique optionnel, écran de réglages regroupé, écran toujours allumé.
+- Fluidité : écran de réglages regroupé, écran toujours allumé.
 - Compréhension : tutoriel interactif, messages qui expliquent un coup impossible ou des dés perdus, historique du tour.
-- En ligne : partage du code de salon par la feuille de partage native, revanche en un tap, phrases rapides, notification de tour, indicateur de connexion.
+- En ligne : notification de tour, indicateur de connexion.
 - Accessibilité : pions plus grands, repères pour daltoniens, langue wolof.
 - Rétention : statistiques, classement après le premier gagnant, défi quotidien.
 

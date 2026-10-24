@@ -1,6 +1,7 @@
 import { Signal, computed, inject, signal } from '@angular/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Coup, Couleur, EtatPartie, Position, cheminCoup, coupAutomatique, joueurActif } from 'ludo-senegal-moteur';
+import { ReglagesService } from '../partage/reglages.service';
 import { SonsService } from '../partage/sons.service';
 import { NOMS_COULEURS } from './libelles';
 
@@ -16,12 +17,16 @@ export interface JoueurPartie {
   disqualifie?: boolean;
   /** En ligne seulement : le joueur a rejoint le chat vocal. */
   voix?: boolean;
+  /** En ligne seulement, partie finie : le joueur a demandé la revanche. */
+  revanche?: boolean;
 }
 
 const DUREE_LANCER = 650;
 const DUREE_PAS = 140;
 /** Pause avant un coup joué à la place du joueur, pour qu'il voie ce qui se passe. */
 const DELAI_AUTOMATIQUE = 400;
+/** Pause avant que le dé se lance seul, avec le réglage « lancer automatique ». */
+const DELAI_LANCER_AUTO = 500;
 
 const attendre = (ms: number) => new Promise<void>((fin) => setTimeout(fin, ms));
 
@@ -63,6 +68,8 @@ export abstract class ControleurPartie {
   });
 
   private readonly sons = inject(SonsService);
+  /** Vitesse d'animation et lancer automatique, choisis à l'accueil. */
+  protected readonly reglages = inject(ReglagesService);
   private file: Promise<void> = Promise.resolve();
 
   abstract lancer(): void;
@@ -86,13 +93,13 @@ export abstract class ControleurPartie {
       vibrer();
       this.sons.jouer('DE');
       const debut = Date.now();
-      while (Date.now() - debut < DUREE_LANCER) {
+      while (Date.now() - debut < DUREE_LANCER * this.reglages.facteur()) {
         this.faceDe.set(1 + Math.floor(Math.random() * 6));
         await attendre(70);
       }
       this.faceDe.set(valeur);
       this.deEnRoulement.set(false);
-      await attendre(valeur === 6 || suivant.phase === 'LANCER' ? 250 : 120);
+      await attendre((valeur === 6 || suivant.phase === 'LANCER' ? 250 : 120) * this.reglages.facteur());
       this.valider(suivant);
     });
   }
@@ -105,7 +112,7 @@ export abstract class ControleurPartie {
       for (const position of cheminCoup(avant, coup)) {
         this.surcharges.set({ [coup.pionId]: position });
         if (coup.type !== 'SORTIR' && coup.type !== 'LIBERER') this.sons.jouer('PAS');
-        await attendre(DUREE_PAS);
+        await attendre(DUREE_PAS * this.reglages.facteur());
       }
       if (coup.captures.length > 0) {
         vibrer(ImpactStyle.Heavy);
@@ -136,6 +143,15 @@ export abstract class ControleurPartie {
     // Seulement quand on voit la partie se terminer, pas en retrouvant une partie déjà finie.
     if (suivant.phase === 'TERMINEE' && avant && avant.phase !== 'TERMINEE') this.surFinDePartie(suivant);
     this.jouerSiSansChoix(suivant);
+    this.lancerSiAutomatique(suivant);
+  }
+
+  /** Avec le réglage « lancer automatique », le dé part seul quand c'est au joueur de lancer. */
+  private lancerSiAutomatique(etat: EtatPartie) {
+    if (etat.phase !== 'LANCER' || !this.reglages.lancerAuto() || !this.peutAgir()) return;
+    setTimeout(() => {
+      if (this.etat() === etat && this.peutAgir()) this.lancer();
+    }, DELAI_LANCER_AUTO * this.reglages.facteur());
   }
 
   /** Quand tous les coups possibles reviennent au même, le joueur n'a pas à toucher de pion. */

@@ -14,7 +14,15 @@
           {{ s.code }}
           <ion-icon name="copy-outline" />
         </button>
-        <p class="aide texte-doux">{{ codeCopie() ? 'Code copié !' : 'Envoie ce code à tes amis.' }}</p>
+        <p class="aide texte-doux">{{ codeCopie() ? 'Code copié !' : 'Envoie ce code ou le lien à tes amis.' }}</p>
+        <div class="inviter">
+          <a class="bouton-jeu whatsapp" [href]="lienWhatsapp()" target="_blank" rel="noopener" (click)="invitationEnvoyee('whatsapp')">
+            <ion-icon name="logo-whatsapp" /> WhatsApp
+          </a>
+          <button type="button" class="bouton-jeu discret" (click)="partager()">
+            <ion-icon [name]="partagePossible ? 'share-social-outline' : 'copy-outline'" /> {{ lienCopie() ? 'Lien copié !' : partagePossible ? 'Partager' : 'Copier le lien' }}
+          </button>
+        </div>
 
         <ul class="places">
           @for (p of places(); track p.couleur) {

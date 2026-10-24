@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { IonContent, IonIcon, IonInput, IonSpinner, IonToggle, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { COULEURS } from 'ludo-senegal-moteur';
-import { add, arrowBack, copyOutline, enterOutline, people, play, refresh, star } from 'ionicons/icons';
+import { add, arrowBack, copyOutline, enterOutline, logoWhatsapp, people, play, refresh, shareSocialOutline, star } from 'ionicons/icons';
+import { environment } from '../../environments/environment';
 import { NOMS_COULEURS } from '../partie/libelles';
+import { StatistiquesService } from '../partage/statistiques.service';
 import { PartieEnLigneService } from '../partie/partie-en-ligne.service';
 
 const CLE_NOM = 'ludo-senegal.nom';
@@ -16,8 +18,11 @@ const CLE_NOM = 'ludo-senegal.nom';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EnLignePage {
+  /** Code du salon lu dans un lien d'invitation (/r/CODE). */
+  readonly invitation = input<string>();
   readonly partie = inject(PartieEnLigneService);
   private readonly navigation = inject(NavController);
+  private readonly statistiques = inject(StatistiquesService);
 
   readonly noms = NOMS_COULEURS;
   readonly nom = signal(lireNom());
@@ -45,6 +50,18 @@ export class EnLignePage {
     }));
   });
 
+  /** Lien d'invitation du salon, à envoyer par WhatsApp ou autre. */
+  readonly lien = computed(() => {
+    const code = this.salon()?.code;
+    return code ? `${environment.siteUrl}/r/${code}` : '';
+  });
+  readonly lienWhatsapp = computed(() => {
+    const message = `Viens jouer au Ludo avec moi sur SenLudo ! Touche le lien pour rejoindre mon salon : ${this.lien()}`;
+    return `https://wa.me/?text=${encodeURIComponent(message)}`;
+  });
+  readonly partagePossible = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  readonly lienCopie = signal(false);
+
   readonly nombreHumains = computed(() => this.salon()?.joueurs.filter((j) => !j.bot).length ?? 0);
   readonly peutDemarrer = computed(() => {
     const salon = this.salon();
@@ -53,7 +70,7 @@ export class EnLignePage {
   });
 
   constructor() {
-    addIcons({ add, arrowBack, copyOutline, enterOutline, people, play, refresh, star });
+    addIcons({ add, arrowBack, copyOutline, enterOutline, logoWhatsapp, people, play, refresh, shareSocialOutline, star });
     this.partie.preparer();
     // La partie a démarré : on passe sur le plateau.
     effect(() => {
@@ -64,11 +81,43 @@ export class EnLignePage {
   }
 
   ionViewWillEnter() {
+    this.suivreInvitation();
     const exclusion = this.partie.exclusion();
     if (!exclusion) return;
     this.partie.exclusion.set(null);
     this.session.set(null);
     this.erreur.set(exclusion);
+  }
+
+  /** Arrivé par un lien d'invitation : entre dans le salon si le nom est connu, sinon le demande. */
+  private suivreInvitation() {
+    const code = this.invitation()?.trim().toUpperCase();
+    if (!code || this.salon()?.code === code) return;
+    this.code.set(code);
+    this.statistiques.envoyer('invitation_ouverte');
+    if (this.nomValide()) this.rejoindre();
+    else this.erreur.set('Entre ton nom puis touche « Rejoindre » pour entrer dans le salon.');
+  }
+
+  invitationEnvoyee(canal: 'whatsapp' | 'partage') {
+    this.statistiques.envoyer('invitation_envoyee', { canal });
+  }
+
+  /** Feuille de partage du téléphone, ou copie du lien si elle n'existe pas. */
+  async partager() {
+    this.invitationEnvoyee('partage');
+    const lien = this.lien();
+    try {
+      if (this.partagePossible) {
+        await navigator.share({ title: 'SenLudo', text: 'Viens jouer au Ludo avec moi sur SenLudo !', url: lien });
+        return;
+      }
+      await navigator.clipboard.writeText(lien);
+      this.lienCopie.set(true);
+      setTimeout(() => this.lienCopie.set(false), 2000);
+    } catch {
+      // Partage annulé ou impossible : le code reste affiché.
+    }
   }
 
   retour() {

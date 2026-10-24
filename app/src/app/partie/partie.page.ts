@@ -1,9 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
-import { AlertController, IonContent, IonIcon, NavController, ToastController } from '@ionic/angular';
+import { ActionSheetController, AlertController, IonContent, IonIcon, IonSpinner, NavController, ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowBack, bookOutline, exitOutline, home, mic, micOff, refresh, trophy } from 'ionicons/icons';
-import { Coup, classementFinal, coupsPossibles, joueursEnCourse } from 'ludo-senegal-moteur';
+import { arrowBack, bookOutline, chatbubbleEllipsesOutline, exitOutline, home, mic, micOff, refresh, repeat, trophy } from 'ionicons/icons';
+import { Coup, PHRASES_RAPIDES, classementFinal, coupsPossibles, joueursEnCourse } from 'ludo-senegal-moteur';
 import { CarteJoueurComponent } from './carte-joueur.component';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
 import { Coin, coinEcran, rotationPour } from './geometrie';
@@ -17,7 +17,7 @@ import { VoixService } from './voix.service';
   selector: 'app-partie',
   templateUrl: 'partie.page.html',
   styleUrls: ['partie.page.scss'],
-  imports: [NgTemplateOutlet, IonContent, IonIcon, PlateauComponent, CarteJoueurComponent],
+  imports: [NgTemplateOutlet, IonContent, IonIcon, IonSpinner, PlateauComponent, CarteJoueurComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PartiePage {
@@ -29,6 +29,7 @@ export class PartiePage {
   private readonly navigation = inject(NavController);
   private readonly alertes = inject(AlertController);
   private readonly toasts = inject(ToastController);
+  private readonly feuilles = inject(ActionSheetController);
   readonly voix = inject(VoixService);
   /** Avance quatre fois par seconde pour le compte à rebours. */
   private readonly horloge = signal(Date.now());
@@ -120,6 +121,22 @@ export class PartiePage {
     }));
   });
 
+  /** En ligne, partie finie : qui a demandé la revanche, et si on l'a demandée soi-même. */
+  readonly revanche = computed(() => {
+    if (!this.estEnLigne()) return null;
+    const moi = this.enLigne.maCouleur();
+    const joueurs = this.partie().joueurs().filter((j) => j.type !== 'BOT' && !j.disqualifie && j.connecte);
+    return {
+      demandee: joueurs.some((j) => j.couleur === moi && j.revanche),
+      autres: joueurs.filter((j) => j.couleur !== moi && j.revanche).map((j) => j.nom),
+      attendus: joueurs.filter((j) => j.couleur !== moi && !j.revanche).map((j) => j.nom),
+    };
+  });
+  readonly revancheEnCours = signal(false);
+
+  /** Phrases rapides affichées sur les cartes (en ligne seulement). */
+  readonly phrases = computed((): Record<string, string | undefined> => (this.estEnLigne() ? this.enLigne.phrases() : {}));
+
   /** Morceaux de confettis de l'écran de victoire. */
   readonly confettis = Array.from({ length: 28 }, (_, i) => ({
     gauche: Math.random() * 100,
@@ -129,7 +146,7 @@ export class PartiePage {
   }));
 
   constructor() {
-    addIcons({ arrowBack, bookOutline, exitOutline, home, mic, micOff, refresh, trophy });
+    addIcons({ arrowBack, bookOutline, chatbubbleEllipsesOutline, exitOutline, home, mic, micOff, refresh, repeat, trophy });
     const minuterie = setInterval(() => this.horloge.set(Date.now()), 250);
     inject(DestroyRef).onDestroy(() => clearInterval(minuterie));
     // Disqualifié par le serveur pour inactivité : l'écran en ligne affiche la raison.
@@ -156,6 +173,26 @@ export class PartiePage {
   basculerVoix() {
     if (this.voix.actif()) this.voix.basculerMuet();
     else this.voix.activer();
+  }
+
+  /** Ouvre la liste des phrases rapides et envoie celle choisie à tout le salon. */
+  async choisirPhrase() {
+    const feuille = await this.feuilles.create({
+      header: 'Phrases rapides',
+      buttons: [
+        ...PHRASES_RAPIDES.map((texte, indice) => ({ text: texte, handler: () => this.enLigne.envoyerPhrase(indice) })),
+        { text: 'Annuler', role: 'cancel' },
+      ],
+    });
+    await feuille.present();
+  }
+
+  async demanderRevanche() {
+    if (this.revancheEnCours()) return;
+    this.revancheEnCours.set(true);
+    const erreur = await this.enLigne.demanderRevanche();
+    this.revancheEnCours.set(false);
+    if (erreur) this.toasts.create({ message: erreur, duration: 3000, position: 'top' }).then((t) => t.present());
   }
 
   lancer() {

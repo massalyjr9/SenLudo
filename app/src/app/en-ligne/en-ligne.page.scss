@@ -151,3 +151,24 @@
 @media (prefers-reduced-motion: reduce) {
   .sieges li { transition: none; }
 }
+
+.inviter {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+
+  .bouton-jeu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding-inline: 10px;
+    text-decoration: none;
+  }
+}
+
+.whatsapp {
+  --fond: #25d366;
+  --relief: #128c4a;
+}

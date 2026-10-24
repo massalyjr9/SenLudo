@@ -7,6 +7,7 @@ import { COULEURS, Couleur, NIVEAUX_BOT, NiveauBot } from 'ludo-senegal-moteur';
 import { NOMS_COULEURS } from '../partie/libelles';
 import { PartieLocaleService } from '../partie/partie-locale.service';
 import { LogoComponent } from '../partage/logo.component';
+import { ReglagesService, Vitesse } from '../partage/reglages.service';
 import { SonsService } from '../partage/sons.service';
 import { PreferenceTheme, ThemeService } from '../partage/theme.service';
 import { CONFIGURATION_PAR_DEFAUT, Configuration, ModeLocal, placesPour } from './configuration';
@@ -25,6 +26,7 @@ export class AccueilPage {
   private readonly router = inject(Router);
   readonly theme = inject(ThemeService);
   readonly sons = inject(SonsService);
+  readonly reglages = inject(ReglagesService);
 
   readonly couleurs = COULEURS;
   readonly noms = NOMS_COULEURS;
@@ -35,6 +37,11 @@ export class AccueilPage {
     { valeur: 'SYSTEME', libelle: 'Auto', icone: 'contrast-outline' },
     { valeur: 'CLAIR', libelle: 'Clair', icone: 'sunny-outline' },
     { valeur: 'SOMBRE', libelle: 'Sombre', icone: 'moon-outline' },
+  ];
+  readonly vitesses: { valeur: Vitesse; libelle: string }[] = [
+    { valeur: 'LENTE', libelle: 'Lente' },
+    { valeur: 'NORMALE', libelle: 'Normale' },
+    { valeur: 'RAPIDE', libelle: 'Rapide' },
   ];
   readonly configuration = signal<Configuration>(lireConfiguration());
   readonly reprisePossible = signal(false);

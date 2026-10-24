@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AvisExclusion, InfoRecherche, InfoSalon, MESSAGES, MajPartie, MessageVoix, PartieTrouvee, ReponseEntree, ReponseServeursIce, ReponseSimple } from 'ludo-senegal-moteur';
+import { AvisExclusion, InfoRecherche, InfoSalon, MESSAGES, MajPartie, MessagePhrase, MessageVoix, PartieTrouvee, ReponseEntree, ReponseServeursIce, ReponseSimple } from 'ludo-senegal-moteur';
 import { Socket, io } from 'socket.io-client';
 import { creerServeur } from '../src/serveur.js';
 
@@ -152,6 +152,35 @@ describe('Délais et départs', () => {
     if (!avecJeton.ok) expect(avecJeton.erreur).toContain('quitté');
     const sansJeton = (await invite.emitWithAck(MESSAGES.rejoindre, { code: creation.code, nom: 'Moussa' })) as ReponseEntree;
     expect(sansJeton.ok).toBe(false);
+  });
+});
+
+describe('Fin de partie et phrases rapides', () => {
+  it('relaie une phrase rapide à tout le salon, et ignore un indice inconnu', async () => {
+    const hote = client();
+    const invite = client();
+    const creation = (await hote.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 })) as ReponseEntree;
+    if (!creation.ok) throw new Error(creation.erreur);
+    await invite.emitWithAck(MESSAGES.rejoindre, { code: creation.code, nom: 'Moussa' });
+    await hote.emitWithAck(MESSAGES.demarrer, { completerAvecBots: false });
+
+    const recues: MessagePhrase[] = [];
+    invite.on(MESSAGES.phrase, (m: MessagePhrase) => recues.push(m));
+    hote.emit(MESSAGES.phrase, { indice: 99 });
+    const phrase = attendre<MessagePhrase>(invite, MESSAGES.phrase);
+    hote.emit(MESSAGES.phrase, { indice: 1 });
+    expect(await phrase).toEqual({ couleur: 'ROUGE', indice: 1 });
+    expect(recues).toHaveLength(1);
+  });
+
+  it('refuse la revanche tant que la partie n’est pas finie', async () => {
+    await redemarrer({ delaiLancer: 5000, delaiChoix: 10000 });
+    const hote = client();
+    const creation = (await hote.emitWithAck(MESSAGES.creer, { nom: 'Awa', nombreJoueurs: 2 })) as ReponseEntree;
+    if (!creation.ok) throw new Error(creation.erreur);
+    await hote.emitWithAck(MESSAGES.demarrer, { completerAvecBots: true });
+    const reponse = (await hote.emitWithAck(MESSAGES.revanche, {})) as ReponseSimple;
+    expect(reponse.ok).toBe(false);
   });
 });
 

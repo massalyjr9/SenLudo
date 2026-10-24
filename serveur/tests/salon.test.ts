@@ -238,3 +238,78 @@ describe('Salon', () => {
     expect(nettoyerNom('x'.repeat(40))).toHaveLength(16);
   });
 });
+
+describe('Revanche', () => {
+  /** Salon à deux dont la partie vient de se finir : Rouge a quitté, Jaune a gagné. */
+  function partieFinie(joueurs = ['Awa', 'Moussa'], nombre = 2) {
+    const { salon, participants } = salonAvec(joueurs, nombre);
+    salon.demarrer('ROUGE', false);
+    salon.etat = { ...salon.etat!, phase: 'TERMINEE', gagnant: 'ROUGE', classement: ['ROUGE', 'JAUNE'] };
+    return { salon, participants };
+  }
+
+  it('la partie repart quand tous les joueurs présents ont demandé la revanche', () => {
+    const { salon } = partieFinie();
+    expect(salon.demanderRevanche('ROUGE').ok).toBe(true);
+    expect(salon.etat!.phase).toBe('TERMINEE');
+    expect(salon.info().joueurs.find((j) => j.couleur === 'ROUGE')?.revanche).toBe(true);
+
+    expect(salon.demanderRevanche('JAUNE').ok).toBe(true);
+    expect(salon.etat!.phase).toBe('LANCER');
+    expect(salon.etat!.joueurs).toEqual(['ROUGE', 'JAUNE']);
+    expect(salon.etat!.pions.every((p) => p.position.type === 'BASE')).toBe(true);
+    expect(salon.participants.every((p) => !p.revanche)).toBe(true);
+  });
+
+  it('refusée tant que la partie n’est pas finie', () => {
+    const { salon } = salonAvec(['Awa', 'Moussa']);
+    salon.demarrer('ROUGE', false);
+    expect(salon.demanderRevanche('ROUGE').ok).toBe(false);
+  });
+
+  it('la place d’un joueur parti est prise par un bot, et chances comme disqualifications repartent de zéro', () => {
+    const { salon, participants } = partieFinie(['Awa', 'Moussa', 'Fatou'], 3);
+    salon.participant('VERT')!.chancesPerdues = 3;
+    salon.quitter('JAUNE');
+    salon.demanderRevanche('ROUGE');
+    expect(salon.etat!.phase).toBe('TERMINEE');
+    salon.demanderRevanche('VERT');
+    expect(salon.etat!.phase).toBe('LANCER');
+    expect(salon.participant('JAUNE')).toMatchObject({ bot: true, nom: 'Bot jaune', connecte: true, disqualifie: false });
+    expect(salon.participant('VERT')!.chancesPerdues).toBe(0);
+    // Le joueur parti ne peut pas reprendre la place devenue un bot.
+    expect(salon.reprendre(participants[2].jeton)).toBeNull();
+  });
+
+  it('le départ du dernier joueur attendu lance la revanche des autres', () => {
+    const { salon } = partieFinie(['Awa', 'Moussa', 'Fatou'], 3);
+    salon.demanderRevanche('ROUGE');
+    salon.demanderRevanche('VERT');
+    salon.quitter('JAUNE');
+    expect(salon.etat!.phase).toBe('LANCER');
+    expect(salon.participant('JAUNE')!.bot).toBe(true);
+  });
+});
+
+describe('Joueur absent', () => {
+  it('une fois que le serveur a joué pour lui, il enchaîne la suite du tour sans nouveau délai', () => {
+    const { salon } = salonAvec(['Awa', 'Moussa'], 2, de(6, 6, 3));
+    salon.demarrer('ROUGE', false);
+    expect(salon.joueALaPlace).toBe(false);
+    salon.expirer();
+    expect(joueurActif(salon.etat!)).toBe('ROUGE');
+    expect(salon.joueALaPlace).toBe(true);
+    while (joueurActif(salon.etat!) === 'ROUGE') salon.expirer();
+    expect(salon.joueALaPlace).toBe(false);
+  });
+
+  it('seuls les humains encore dans la partie envoient des phrases rapides', () => {
+    const { salon } = salonAvec(['Awa', 'Moussa', 'Fatou'], 4);
+    expect(salon.peutParler('ROUGE')).toBe(false);
+    salon.demarrer('ROUGE', true);
+    expect(salon.peutParler('ROUGE')).toBe(true);
+    expect(salon.peutParler('BLEU')).toBe(false);
+    salon.quitter('VERT');
+    expect(salon.peutParler('VERT')).toBe(false);
+  });
+});

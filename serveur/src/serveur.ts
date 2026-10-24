@@ -7,6 +7,7 @@ import {
   DemandeCreation,
   DemandeDemarrage,
   DemandeJouer,
+  DemandePhrase,
   DemandeRecherche,
   DemandeRejoindre,
   DemandeVoix,
@@ -15,7 +16,9 @@ import {
   InfoSalon,
   MESSAGES,
   MajPartie,
+  MessagePhrase,
   MessageVoix,
+  PHRASES_RAPIDES,
   PartieTrouvee,
   ReponseEntree,
   ReponseServeursIce,
@@ -51,6 +54,8 @@ export interface OptionsServeur {
   fenetreActions: number;
   /** Nombre maximum de signaux du chat vocal par socket et par fenêtre (une connexion en demande une dizaine). */
   maxSignauxVoix: number;
+  /** Nombre maximum de phrases rapides par socket et par fenêtre. */
+  maxPhrases: number;
   /** Serveurs relais (TURN) du chat vocal, avec des identifiants temporaires. */
   serveursIce: FournisseurIce;
   /** Nombre de joueurs d'une partie rapide. */
@@ -63,14 +68,15 @@ export const OPTIONS_PAR_DEFAUT: OptionsServeur = {
   port: 3000,
   origines: '*',
   delaiBot: 900,
-  delaiLancer: 10000,
-  delaiChoix: 15000,
+  delaiLancer: 25000,
+  delaiChoix: 30000,
   dureeVieSalon: 2 * 60 * 60 * 1000,
   dureeVieSalonNonDemarre: 10 * 60 * 1000,
   maxSalons: 500,
   maxActions: 40,
   fenetreActions: 10 * 1000,
   maxSignauxVoix: 120,
+  maxPhrases: 5,
   serveursIce: sansRelais,
   tailleRapide: 4,
   attenteRapide: 45 * 1000,
@@ -100,6 +106,7 @@ interface EvenementsServeur {
   [MESSAGES.voixSignal]: (message: MessageVoix) => void;
   [MESSAGES.majRecherche]: (info: InfoRecherche) => void;
   [MESSAGES.partieTrouvee]: (partie: PartieTrouvee) => void;
+  [MESSAGES.phrase]: (message: MessagePhrase) => void;
 }
 
 type Rappel<T> = (reponse: T) => void;
@@ -149,6 +156,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
   const socketsActifs = new Map<string, string>();
   const limiteur = new Limiteur(config.maxActions, config.fenetreActions);
   const limiteurVoix = new Limiteur(config.maxSignauxVoix, config.fenetreActions);
+  const limiteurPhrases = new Limiteur(config.maxPhrases, config.fenetreActions);
   const file = new FileAttente(config.tailleRapide, config.attenteRapide);
 
   const nouveauCode = (): string => {
@@ -186,7 +194,9 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
     annuler(salon.code);
     if (!attendu) return null;
 
-    const total = attendu === 'BOT' ? config.delaiBot : salon.etat!.phase === 'LANCER' ? config.delaiLancer : config.delaiChoix;
+    // Un joueur absent qui a déjà laissé passer un délai ce tour-ci ne fait pas attendre les autres une seconde fois.
+    const rapide = attendu === 'BOT' || salon.joueALaPlace;
+    const total = rapide ? config.delaiBot : salon.etat!.phase === 'LANCER' ? config.delaiLancer : config.delaiChoix;
     const minuterie = setTimeout(() => {
       attentes.delete(salon.code);
       if (attendu === 'BOT') {
@@ -360,6 +370,26 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
       if (salon.jouer(socket.data.couleur, demande.cle).ok) diffuser(salon);
     });
 
+    socket.on(MESSAGES.revanche, (_demande: unknown, rappel?: unknown) => {
+      const repondreA = repondre<ReponseSimple>(rappel);
+      if (!sousLimite(socket)) return repondreA({ ok: false, erreur: 'Trop d’actions. Patiente un instant.' });
+      const salon = salonDe(socket);
+      if (!salon || !socket.data.couleur) return repondreA({ ok: false, erreur: 'Tu n’es dans aucun salon.' });
+      const resultat = salon.demanderRevanche(socket.data.couleur);
+      if (!resultat.ok) return repondreA(resultat);
+      repondreA({ ok: true });
+      diffuser(salon);
+    });
+
+    socket.on(MESSAGES.phrase, (demande: DemandePhrase) => {
+      if (!limiteurPhrases.permettre(socket.id)) return;
+      const salon = salonDe(socket);
+      const couleur = socket.data.couleur;
+      const indice = demande?.indice;
+      if (!salon || !couleur || !Number.isInteger(indice) || indice < 0 || indice >= PHRASES_RAPIDES.length) return;
+      if (salon.peutParler(couleur)) io.to(salon.code).emit(MESSAGES.phrase, { couleur, indice });
+    });
+
     socket.on(MESSAGES.chercher, (demande: DemandeRecherche, rappel?: unknown) => {
       const repondreA = repondre<ReponseSimple>(rappel);
       if (!sousLimite(socket)) return repondreA({ ok: false, erreur: 'Trop d’actions. Patiente un instant.' });
@@ -411,6 +441,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
     socket.on('disconnect', () => {
       limiteur.oublier(socket.id);
       limiteurVoix.oublier(socket.id);
+      limiteurPhrases.oublier(socket.id);
       if (file.retirer(socket.id)) annoncerFile();
       const salon = salonDe(socket);
       if (!salon || !socket.data.couleur) return;
@@ -430,6 +461,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
     }
     limiteur.nettoyer(maintenant);
     limiteurVoix.nettoyer(maintenant);
+    limiteurPhrases.nettoyer(maintenant);
   }, 60 * 1000);
   nettoyage.unref();
   // Les parties rapides qui attendent depuis trop longtemps partent avec des bots.

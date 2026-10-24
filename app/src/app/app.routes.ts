@@ -14,6 +14,11 @@ export const routes: Routes = [
     loadComponent: () => import('./en-ligne/en-ligne.page').then((m) => m.EnLignePage),
   },
   {
+    // Lien d'invitation envoyé par WhatsApp : ouvre l'écran en ligne et entre dans le salon.
+    path: 'r/:invitation',
+    loadComponent: () => import('./en-ligne/en-ligne.page').then((m) => m.EnLignePage),
+  },
+  {
     path: 'regles',
     loadComponent: () => import('./regles/regles.page').then((m) => m.ReglesPage),
   },

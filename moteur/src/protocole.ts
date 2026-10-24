@@ -18,6 +18,8 @@ export interface JoueurSalon {
   disqualifie: boolean;
   /** Le joueur a rejoint le chat vocal. */
   voix: boolean;
+  /** Partie finie : le joueur a demandé la revanche. */
+  revanche: boolean;
 }
 
 export interface InfoSalon {
@@ -66,6 +68,32 @@ export interface DemandeDemarrage {
 
 export interface DemandeJouer {
   cle: string;
+}
+
+/**
+ * Phrases rapides qu'un joueur peut envoyer pendant une partie en ligne. Seul l'indice circule :
+ * pas de texte libre, donc rien à modérer.
+ */
+export const PHRASES_RAPIDES: readonly string[] = [
+  'Bien joué !',
+  'Kaay !',
+  'Jërëjëf !',
+  'Aïe !',
+  'Vite !',
+  'Bonne chance !',
+  'Haha !',
+  'Pardon !',
+];
+
+/** Phrase envoyée (`indice` dans PHRASES_RAPIDES). */
+export interface DemandePhrase {
+  indice: number;
+}
+
+/** Phrase reçue, avec la couleur de celui qui l'a envoyée. */
+export interface MessagePhrase {
+  couleur: Couleur;
+  indice: number;
 }
 
 /** Partie rapide : entrer dans la file d'attente pour être placé avec d'autres joueurs. */
@@ -144,6 +172,8 @@ export const MESSAGES = {
   jouer: 'partie:jouer',
   majPartie: 'partie:maj',
   exclu: 'partie:exclu',
+  revanche: 'partie:revanche',
+  phrase: 'partie:phrase',
   voixEtat: 'voix:etat',
   voixSignal: 'voix:signal',
   voixServeurs: 'voix:serveurs',

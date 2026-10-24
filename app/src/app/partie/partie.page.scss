@@ -118,6 +118,15 @@
   h2 { margin: 0; font-size: 30px; }
 }
 
+.revanche-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 700;
+  color: var(--ludo-or);
+}
+
 .classement {
   display: flex;
   flex-direction: column;

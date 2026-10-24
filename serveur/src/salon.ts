@@ -39,6 +39,8 @@ export interface Participant {
   disqualifie: boolean;
   /** Le joueur a rejoint le chat vocal. */
   voix: boolean;
+  /** Partie finie : le joueur a demandé la revanche. */
+  revanche: boolean;
 }
 
 /** Qui doit agir maintenant : un bot, un humain (connecté ou non), ou personne. */
@@ -68,6 +70,11 @@ export class Salon {
   derniereActivite = Date.now();
   /** Vrai si le serveur a dû jouer à la place du joueur pendant le tour en cours. */
   private remplaceCeTour = false;
+
+  /** Le serveur joue déjà ce tour à la place du joueur absent : il peut enchaîner la suite sans attendre. */
+  get joueALaPlace(): boolean {
+    return this.remplaceCeTour;
+  }
   /** Couleur disqualifiée par la dernière action, s'il y en a une. */
   private exclu: Couleur | null = null;
 
@@ -102,7 +109,7 @@ export class Salon {
     if (this.demarre) return echec('La partie a déjà commencé.');
     const libre = this.places.find((c) => !this.participant(c));
     if (!libre) return echec('Le salon est complet.');
-    const participant: Participant = { couleur: libre, nom, jeton: randomUUID(), bot: false, connecte: true, chancesPerdues: 0, disqualifie: false, voix: false };
+    const participant: Participant = { couleur: libre, nom, jeton: randomUUID(), bot: false, connecte: true, chancesPerdues: 0, disqualifie: false, voix: false, revanche: false };
     this.participants.push(participant);
     this.hote ??= libre;
     this.toucher();
@@ -123,7 +130,9 @@ export class Salon {
     if (participant) {
       participant.connecte = false;
       participant.voix = false;
+      participant.revanche = false;
     }
+    this.lancerRevancheSiPrete();
   }
 
   /** Rejoint ou quitte le chat vocal. Renvoie vrai si quelque chose a changé. */
@@ -153,6 +162,7 @@ export class Salon {
     const participant = this.participant(couleur);
     if (!participant) return;
     participant.voix = false;
+    participant.revanche = false;
     if (this.etat && !joueursEnCourse(this.etat).includes(couleur)) {
       participant.connecte = false;
     } else if (this.demarre) {
@@ -163,7 +173,44 @@ export class Salon {
     if (this.hote === couleur) {
       this.hote = this.participants.find((p) => !p.bot && p.connecte)?.couleur ?? null;
     }
+    this.lancerRevancheSiPrete();
     this.toucher();
+  }
+
+  /** Partie finie : le joueur demande la revanche. Elle démarre quand tous les joueurs présents l'ont demandée. */
+  demanderRevanche(par: Couleur): Resultat {
+    if (this.etat?.phase !== 'TERMINEE') return echec('La partie n’est pas terminée.');
+    const participant = this.participant(par);
+    if (!participant || participant.bot || participant.disqualifie || !participant.connecte) return echec('Tu ne fais plus partie de ce salon.');
+    participant.revanche = true;
+    this.lancerRevancheSiPrete();
+    this.toucher();
+    return succes(undefined);
+  }
+
+  /**
+   * Relance une partie avec les mêmes places si tous les humains encore là ont demandé la revanche.
+   * La place d'un joueur parti est prise par un bot ; chances et disqualifications repartent de zéro.
+   */
+  private lancerRevancheSiPrete() {
+    if (this.etat?.phase !== 'TERMINEE') return;
+    const presents = this.participants.filter((p) => !p.bot && p.connecte && !p.disqualifie);
+    if (presents.length === 0 || !presents.every((p) => p.revanche)) return;
+    for (const participant of this.participants) {
+      if (!participant.bot && !presents.includes(participant)) {
+        Object.assign(participant, { nom: `Bot ${participant.couleur.toLowerCase()}`, jeton: randomUUID(), bot: true, voix: false });
+      }
+      Object.assign(participant, { connecte: true, chancesPerdues: 0, disqualifie: false, revanche: false });
+    }
+    this.etat = creerPartie(this.places.filter((c) => this.participant(c)));
+    this.derniereAction = null;
+    this.remplaceCeTour = false;
+  }
+
+  /** Les phrases rapides sont réservées aux joueurs humains encore dans le salon. */
+  peutParler(couleur: Couleur): boolean {
+    const participant = this.participant(couleur);
+    return this.demarre && !!participant && !participant.bot && !participant.disqualifie;
   }
 
   demarrer(par: Couleur, completerAvecBots: boolean): Resultat {
@@ -172,7 +219,7 @@ export class Salon {
     if (completerAvecBots) {
       for (const couleur of this.places) {
         if (!this.participant(couleur)) {
-          this.participants.push({ couleur, nom: `Bot ${couleur.toLowerCase()}`, jeton: randomUUID(), bot: true, connecte: true, chancesPerdues: 0, disqualifie: false, voix: false });
+          this.participants.push({ couleur, nom: `Bot ${couleur.toLowerCase()}`, jeton: randomUUID(), bot: true, connecte: true, chancesPerdues: 0, disqualifie: false, voix: false, revanche: false });
         }
       }
     }
@@ -287,7 +334,7 @@ export class Salon {
     return {
       code: this.code,
       places: this.places,
-      joueurs: this.participants.map(({ couleur, nom, connecte, bot, chancesPerdues, disqualifie, voix }) => ({
+      joueurs: this.participants.map(({ couleur, nom, connecte, bot, chancesPerdues, disqualifie, voix, revanche }) => ({
         couleur,
         nom,
         connecte,
@@ -295,6 +342,7 @@ export class Salon {
         chancesPerdues,
         disqualifie,
         voix,
+        revanche,
       })),
       hote: this.hote ?? this.places[0],
       demarre: this.demarre,

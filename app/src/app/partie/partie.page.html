@@ -7,6 +7,9 @@
         </button>
         <p class="consigne" aria-live="polite">{{ consigne() }}</p>
         @if (estEnLigne()) {
+          <button type="button" class="bouton-rond" aria-label="Phrases rapides" (click)="choisirPhrase()">
+            <ion-icon name="chatbubble-ellipses-outline" />
+          </button>
           <button
             type="button"
             class="bouton-rond micro"
@@ -35,7 +38,7 @@
         </div>
       }
 
-      <ng-template #carte let-j let-droite="droite">
+      <ng-template #carte let-j let-droite="droite" let-haut="haut">
         @if (j) {
           <app-carte-joueur
             [joueur]="j"
@@ -47,6 +50,8 @@
             [roule]="partie().deEnRoulement()"
             [peutLancer]="peutLancer()"
             [parle]="voix.parlent().has(j.couleur)"
+            [phrase]="phrases()[j.couleur] ?? null"
+            [bulleEnDessous]="haut"
             (lancer)="lancer()"
           />
         } @else {
@@ -56,8 +61,8 @@
 
       <div class="zone-jeu">
         <div class="rangee">
-          <ng-container *ngTemplateOutlet="carte; context: { $implicit: rangeeHaut()[0], droite: false }" />
-          <ng-container *ngTemplateOutlet="carte; context: { $implicit: rangeeHaut()[1], droite: true }" />
+          <ng-container *ngTemplateOutlet="carte; context: { $implicit: rangeeHaut()[0], droite: false, haut: true }" />
+          <ng-container *ngTemplateOutlet="carte; context: { $implicit: rangeeHaut()[1], droite: true, haut: true }" />
         </div>
 
         <app-plateau
@@ -104,9 +109,32 @@
               }
             </ol>
           }
-          <button type="button" class="bouton-jeu large" (click)="rejouer()">
-            <ion-icon name="refresh" /> Rejouer
-          </button>
+          @if (revanche(); as r) {
+            @if (r.autres.length > 0 && !r.demandee) {
+              <p class="revanche-info">{{ r.autres.join(', ') }} {{ r.autres.length > 1 ? 'veulent' : 'veut' }} la revanche !</p>
+            }
+            @if (r.demandee) {
+              <p class="revanche-info" role="status">
+                <ion-spinner name="dots" />
+                @if (r.attendus.length > 0) {
+                  En attente de {{ r.attendus.join(', ') }}
+                } @else {
+                  La revanche démarre…
+                }
+              </p>
+            } @else {
+              <button type="button" class="bouton-jeu or large" [disabled]="revancheEnCours()" (click)="demanderRevanche()">
+                <ion-icon name="repeat" /> Revanche
+              </button>
+            }
+            <button type="button" class="bouton-jeu large" (click)="rejouer()">
+              <ion-icon name="refresh" /> Nouvelle partie
+            </button>
+          } @else {
+            <button type="button" class="bouton-jeu large" (click)="rejouer()">
+              <ion-icon name="refresh" /> Rejouer
+            </button>
+          }
           <button type="button" class="bouton-jeu discret large" (click)="allerAccueil()">
             <ion-icon name="home" /> Accueil
           </button>

@@ -1,5 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, NgZone, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular';
+import { cheminInvitation } from './partage/invitation';
 import { StatistiquesService } from './partage/statistiques.service';
 import { ThemeService } from './partage/theme.service';
 
@@ -15,5 +19,18 @@ export class AppComponent {
     const statistiques = inject(StatistiquesService);
     statistiques.initialiserPlateforme();
     statistiques.envoyer('app_ouverte');
+    this.ouvrirLiensInvitation();
+  }
+
+  /** App installée : un lien d'invitation (https://…/r/CODE) ouvre directement le salon dans l'app. */
+  private ouvrirLiensInvitation() {
+    if (!Capacitor.isNativePlatform()) return;
+    const router = inject(Router);
+    const zone = inject(NgZone);
+    App.addListener('appUrlOpen', ({ url }) => {
+      const chemin = cheminInvitation(url);
+      if (chemin) zone.run(() => router.navigateByUrl(chemin));
+    });
   }
 }
+

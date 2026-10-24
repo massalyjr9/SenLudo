@@ -188,7 +188,7 @@ export class PartieLocaleService extends ControleurPartie {
         const coup = choisirCoupBot(etat, Math.random, this.niveau);
         if (coup) this.jouerPour(coup);
       }
-    }, DELAI_BOT);
+    }, DELAI_BOT * this.reglages.facteur());
   }
 }
 
