@@ -4,6 +4,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular';
 import { cheminInvitation } from './partage/invitation';
+import { MiseAJourService } from './partage/mise-a-jour.service';
 import { StatistiquesService } from './partage/statistiques.service';
 import { ThemeService } from './partage/theme.service';
 
@@ -20,6 +21,7 @@ export class AppComponent {
     statistiques.initialiserPlateforme();
     statistiques.envoyer('app_ouverte');
     this.ouvrirLiensInvitation();
+    inject(MiseAJourService).surveiller();
   }
 
   /** App installée : un lien d'invitation (https://…/r/CODE) ouvre directement le salon dans l'app. */

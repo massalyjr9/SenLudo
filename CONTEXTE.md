@@ -145,6 +145,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 - En ligne : bouton bulle dans la barre pour envoyer une phrase rapide, affichée 3 s dans une bulle sur la carte du joueur.
 - Réglages sur l'accueil (`ReglagesService`) : vitesse Lente / Normale / Rapide (multiplie les animations et l'attente des bots) et lancer du dé automatique.
 - Lien d'invitation `https://senludo.onrender.com/r/CODE` (route `r/:invitation`) : boutons WhatsApp et Partager dans le salon. Le lien entre directement dans le salon si le nom est connu. Dans l'app installée, `appUrlOpen` ouvre le salon (filtre d'intention Android déjà en place). Il reste à publier `.well-known/assetlinks.json` (empreinte SHA-256 de la clé de signature Android) et `apple-app-site-association` avec le domaine associé dans Xcode ; sans eux, le lien ouvre la version web, qui marche aussi.
+- Version web : quand une nouvelle version est téléchargée en arrière-plan, un message « Nouvelle version disponible » propose de la charger (`MiseAJourService`, revérifie au retour dans l'app, au plus toutes les 15 min).
 - Orientation portrait, icône et écran de démarrage générés depuis `app/assets/sources/`.
 
 ## 9. Serveur en ligne
