@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { CHANCES_MAX, classementFinal, cleCoup, coupsPossibles, joueurActif } from 'ludo-senegal-moteur';
+import { CHANCES_MAX, classementFinal, cleCoup, coupsPossibles, joueurActif, type Couleur } from 'ludo-senegal-moteur';
 import { Salon, nettoyerNom } from '../src/salon.js';
 
 /** Dé truqué : renvoie les valeurs dans l'ordre, puis 1. */
 function de(...valeurs: number[]) {
   return () => valeurs.shift() ?? 1;
+}
+
+/** Sans pion en jeu, un tour compte de 1 à 5 lancers : on lance jusqu'à ce que la main passe. */
+function lancerTour(salon: Salon, couleur: Couleur) {
+  while (joueurActif(salon.etat!) === couleur) expect(salon.lancer(couleur).ok).toBe(true);
+}
+
+/** Le serveur lance à la place du joueur jusqu'à la fin de son tour. Renvoie le joueur exclu, s'il y en a un. */
+function expirerTour(salon: Salon): string | null {
+  const couleur = joueurActif(salon.etat!);
+  let exclu: string | null = null;
+  while (joueurActif(salon.etat!) === couleur) exclu = salon.expirer() ?? exclu;
+  return exclu;
 }
 
 function salonAvec(joueurs: string[], nombre = joueurs.length, tirage = de()) {
@@ -100,11 +113,11 @@ describe('Salon', () => {
     const { salon, participants } = salonAvec(['Awa', 'Moussa', 'Fatou'], 3);
     salon.demarrer('ROUGE', false);
     const exclus: (string | null)[] = [];
-    // Avec des 1, personne ne sort : chaque tour se résume à un lancer.
+    // Avec des 1, personne ne sort : chaque tour se résume à quelques lancers ratés, qui coûtent une seule chance.
     for (let tour = 0; tour < CHANCES_MAX; tour++) {
-      exclus.push(salon.expirer());
-      expect(salon.lancer('VERT').ok).toBe(true);
-      expect(salon.lancer('JAUNE').ok).toBe(true);
+      exclus.push(expirerTour(salon));
+      lancerTour(salon, 'VERT');
+      lancerTour(salon, 'JAUNE');
     }
     expect(exclus).toEqual([null, null, null, 'ROUGE']);
     expect(salon.participant('ROUGE')).toMatchObject({ disqualifie: true, chancesPerdues: CHANCES_MAX, bot: false });
@@ -124,10 +137,10 @@ describe('Salon', () => {
     salon.demarrer('ROUGE', false);
     const exclus: (string | null)[] = [];
     for (let tour = 0; tour < 2 * CHANCES_MAX - 1; tour++) {
-      if (tour % 2 === 0) exclus.push(salon.expirer());
-      else salon.lancer('ROUGE');
-      salon.lancer('VERT');
-      salon.lancer('JAUNE');
+      if (tour % 2 === 0) exclus.push(expirerTour(salon));
+      else lancerTour(salon, 'ROUGE');
+      lancerTour(salon, 'VERT');
+      lancerTour(salon, 'JAUNE');
     }
     expect(exclus).toEqual([null, null, null, 'ROUGE']);
   });

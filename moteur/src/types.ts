@@ -44,6 +44,8 @@ export interface EtatPartie {
   des: number[];
   /** Relance gagnée ce tour-ci, à prendre une fois toutes les valeurs jouées. */
   relance: boolean;
+  /** Lancers ratés ce tour-ci faute de 6, quand aucun pion n'est en jeu. */
+  essais: number;
   /** Premier joueur arrivé. */
   gagnant: Couleur | null;
   /** Joueurs qui ont fini leur course, dans l'ordre d'arrivée. */

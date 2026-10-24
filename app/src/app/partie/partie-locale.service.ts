@@ -92,11 +92,12 @@ export class PartieLocaleService extends ControleurPartie {
     this.active = true;
     this.debut = null;
     this.statistiques.envoyer('partie_reprise', { mode: 'locale' });
-    // Les sauvegardes plus anciennes n'ont ni classement, ni disqualifiés, ni relance.
+    // Les sauvegardes plus anciennes n'ont ni classement, ni disqualifiés, ni relance, ni essais.
     const etat = sauvegarde.etat;
     this.afficherEtat({
       ...etat,
       relance: etat.relance ?? false,
+      essais: etat.essais ?? 0,
       classement: etat.classement ?? [],
       disqualifies: etat.disqualifies ?? [],
     });

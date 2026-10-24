@@ -6,6 +6,11 @@ export const TAILLE_PISTE = 52;
 export const LONGUEUR_MAISON = 5;
 export const PIONS_PAR_JOUEUR = 4;
 export const MAX_SIX = 6;
+/**
+ * Quand aucun pion n'est en jeu, le joueur a entre 1 et ESSAIS_MAX_SANS_PION lancers pour faire un 6.
+ * Le nombre est tiré au hasard à chaque tour et n'est jamais affiché.
+ */
+export const ESSAIS_MAX_SANS_PION = 5;
 
 export const CASE_DEPART: Readonly<Record<Couleur, number>> = {
   ROUGE: 0,

@@ -1,4 +1,5 @@
 import {
+  ESSAIS_MAX_SANS_PION,
   LONGUEUR_MAISON,
   MAX_SIX,
   PIONS_PAR_JOUEUR,
@@ -37,6 +38,7 @@ export function creerPartie(joueurs: Couleur[]): EtatPartie {
     phase: 'LANCER',
     des: [],
     relance: false,
+    essais: 0,
     gagnant: null,
     classement: [],
     disqualifies: [],
@@ -84,7 +86,7 @@ function passerLaMain(etat: EtatPartie): EtatPartie {
   do {
     tour = (tour + 1) % etat.joueurs.length;
   } while (!enCourse.includes(etat.joueurs[tour]) && tour !== etat.tour);
-  return { ...etat, tour, phase: 'LANCER', des: [], relance: false };
+  return { ...etat, tour, phase: 'LANCER', des: [], relance: false, essais: 0 };
 }
 
 /** La partie s'arrête quand il ne reste qu'un joueur en course : il prend la place suivante. */
@@ -127,7 +129,7 @@ export function terminerPartie(etat: EtatPartie): EtatPartie {
   return { ...etat, classement, gagnant: etat.gagnant ?? classement[0] ?? null, phase: 'TERMINEE', des: [], evenement: null };
 }
 
-export function lancerDe(etat: EtatPartie, valeur: number): EtatPartie {
+export function lancerDe(etat: EtatPartie, valeur: number, aleatoire: () => number = Math.random): EtatPartie {
   if (etat.phase !== 'LANCER') throw new Error('Ce n’est pas le moment de lancer le dé');
   if (!Number.isInteger(valeur) || valeur < 1 || valeur > 6) throw new Error('Valeur de dé invalide');
 
@@ -141,6 +143,11 @@ export function lancerDe(etat: EtatPartie, valeur: number): EtatPartie {
     return { ...etat, des, evenement: null };
   }
 
+  // Aucun pion en jeu : le joueur a de 1 à ESSAIS_MAX_SANS_PION lancers pour faire le 6 qui le sort.
+  if (etat.des.length === 0 && !aPionEnJeu(etat, couleur) && encoreUnEssai(etat.essais + 1, aleatoire)) {
+    return { ...etat, essais: etat.essais + 1, evenement: null };
+  }
+
   const suivant: EtatPartie = { ...etat, des, phase: 'JOUER', evenement: null };
   if (coupsPossibles(suivant).length === 0) {
     return passerLaMain({ ...suivant, evenement: { type: 'DES_PERDUS', couleur } });
@@ -148,8 +155,23 @@ export function lancerDe(etat: EtatPartie, valeur: number): EtatPartie {
   return suivant;
 }
 
+/**
+ * Après `rates` lancers ratés, le joueur en a-t-il un de plus ? Rien n'est tiré d'avance :
+ * la chance de continuer, (max - rates) / (max - rates + 1), rend le nombre total d'essais
+ * équiprobable entre 1 et le maximum, sans le garder dans l'état envoyé aux joueurs.
+ */
+function encoreUnEssai(rates: number, aleatoire: () => number): boolean {
+  const restants = ESSAIS_MAX_SANS_PION - rates;
+  return restants > 0 && aleatoire() < restants / (restants + 1);
+}
+
+/** Vrai si le joueur a un pion sur la piste ou dans une maison : tous les autres attendent un 6. */
+export function aPionEnJeu(etat: EtatPartie, couleur: Couleur): boolean {
+  return etat.pions.some((p) => p.couleur === couleur && (p.position.type === 'PISTE' || p.position.type === 'MAISON'));
+}
+
 export function lancerDeAleatoire(etat: EtatPartie, aleatoire: () => number = Math.random): EtatPartie {
-  return lancerDe(etat, 1 + Math.floor(aleatoire() * 6));
+  return lancerDe(etat, 1 + Math.floor(aleatoire() * 6), aleatoire);
 }
 
 // ---------------------------------------------------------------------------
@@ -389,7 +411,7 @@ export function jouer(etat: EtatPartie, coup: Coup): EtatPartie {
   }
 
   if (des.length > 0 && coupsPossibles(apres).length > 0) return apres;
-  if (relance) return { ...apres, phase: 'LANCER', des: [], relance: false, evenement: { type: 'RELANCE', couleur } };
+  if (relance) return { ...apres, phase: 'LANCER', des: [], relance: false, essais: 0, evenement: { type: 'RELANCE', couleur } };
   if (des.length === 0) return passerLaMain(apres);
   return passerLaMain({ ...apres, evenement: { type: 'DES_PERDUS', couleur } });
 }

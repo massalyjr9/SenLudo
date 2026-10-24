@@ -21,7 +21,7 @@ import { creerPartie, lancerDeAleatoire, coupsPossibles, jouer } from 'ludo-sene
 
 let etat = creerPartie(['ROUGE', 'VERT']);
 
-// Phase LANCER : relancer tant que la phase reste LANCER (chaque 6 relance)
+// Phase LANCER : relancer tant que la phase reste LANCER (chaque 6 relance, et un joueur sans pion en jeu a de 1 à 5 essais, tirés au hasard, pour faire un 6)
 while (etat.phase === 'LANCER') etat = lancerDeAleatoire(etat);
 
 // Phase JOUER : choisir un des coups proposés

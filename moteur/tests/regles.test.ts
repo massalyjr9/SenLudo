@@ -13,8 +13,9 @@ import {
   lancerDe,
   terminerPartie,
 } from '../src/moteur.js';
+import { ESSAIS_MAX_SANS_PION } from '../src/plateau.js';
 import type { Coup } from '../src/types.js';
-import { arrive, coupsDe, maison, piste, position, positionDe, prisonnier } from './outils.js';
+import { arrive, coupsDe, generateur, maison, piste, position, positionDe, prisonnier } from './outils.js';
 
 function lancerSerie(valeurs: number[]) {
   return valeurs.reduce((etat, v) => lancerDe(etat, v), creerPartie(['ROUGE', 'VERT']));
@@ -72,9 +73,88 @@ describe('Le dé', () => {
   });
 
   it('sans coup possible, les valeurs sont perdues et la main passe', () => {
-    const etat = lancerSerie([4]);
+    // Le seul pion en jeu est bloqué : un blocage vert l'empêche d'avancer de 4.
+    const etat = lancerDe(position({ pions: { 'ROUGE-0': piste(10), 'VERT-0': piste(12), 'VERT-1': piste(12) } }), 4);
     expect(etat.evenement).toEqual({ type: 'DES_PERDUS', couleur: 'ROUGE' });
     expect(joueurActif(etat)).toBe('VERT');
+  });
+});
+
+describe('Essais en plus quand aucun pion n’est en jeu', () => {
+  // Tirages forcés : 0 accorde toujours un essai de plus, 0.99 n'en accorde jamais.
+  const toujours = () => 0;
+  const jamais = () => 0.99;
+  const depart = () => creerPartie(['ROUGE', 'VERT']);
+
+  it('pions tous en base : un lancer raté peut être suivi d’un autre essai', () => {
+    const premier = lancerDe(depart(), 4, toujours);
+    expect(premier.phase).toBe('LANCER');
+    expect(joueurActif(premier)).toBe('ROUGE');
+    expect(premier.des).toEqual([]);
+    expect(premier.essais).toBe(1);
+
+    const fin = lancerDe(premier, 2, jamais);
+    expect(fin.evenement).toEqual({ type: 'DES_PERDUS', couleur: 'ROUGE' });
+    expect(joueurActif(fin)).toBe('VERT');
+    expect(fin.essais).toBe(0);
+  });
+
+  it('jamais plus de 5 lancers, même avec les tirages les plus favorables', () => {
+    let etat = depart();
+    for (let i = 1; i < ESSAIS_MAX_SANS_PION; i++) etat = lancerDe(etat, 4, toujours);
+    expect(joueurActif(etat)).toBe('ROUGE');
+    expect(joueurActif(lancerDe(etat, 4, toujours))).toBe('VERT');
+  });
+
+  it('le nombre d’essais est tiré entre 1 et 5, chacun aussi souvent', () => {
+    const aleatoire = generateur(7);
+    const compte = [0, 0, 0, 0, 0, 0];
+    const tours = 20000;
+    for (let t = 0; t < tours; t++) {
+      let etat = depart();
+      let lancers = 0;
+      while (joueurActif(etat) === 'ROUGE') {
+        etat = lancerDe(etat, 4, aleatoire);
+        lancers++;
+      }
+      compte[lancers]++;
+    }
+    expect(compte[0]).toBe(0);
+    for (let n = 1; n <= ESSAIS_MAX_SANS_PION; n++) expect(compte[n] / tours).toBeCloseTo(0.2, 1);
+  });
+
+  it('un 6 à l’essai suivant lance une série normale', () => {
+    const etat = [3, 6, 4].reduce((e, v) => lancerDe(e, v, toujours), depart());
+    expect(etat.phase).toBe('JOUER');
+    expect(etat.des).toEqual([6, 4]);
+    expect(coupsPossibles(etat).some((c) => c.type === 'SORTIR')).toBe(true);
+  });
+
+  it('compte aussi les pions prisonniers ou arrivés comme hors jeu', () => {
+    const etat = lancerDe(position({ pions: { 'ROUGE-0': arrive(), 'ROUGE-1': prisonnier('VERT') } }), 4, toujours);
+    expect(etat.phase).toBe('LANCER');
+    expect(joueurActif(etat)).toBe('ROUGE');
+  });
+
+  it('un seul lancer dès qu’un pion est sur la piste ou dans une maison', () => {
+    const surPiste = position({ pions: { 'ROUGE-0': piste(10), 'VERT-0': piste(12), 'VERT-1': piste(12) } });
+    expect(joueurActif(lancerDe(surPiste, 4, toujours))).toBe('VERT');
+    const intrus = position({ pions: { 'ROUGE-0': maison('VERT', 3) } });
+    expect(joueurActif(lancerDe(intrus, 4, toujours))).toBe('VERT');
+  });
+
+  it('pas d’essai en plus après une série de 6 : 6 puis 4 se joue', () => {
+    const etat = [6, 4].reduce((e, v) => lancerDe(e, v, toujours), depart());
+    expect(etat.phase).toBe('JOUER');
+    expect(etat.essais).toBe(0);
+  });
+
+  it('la relance après un pion arrivé au centre repart de zéro essai', () => {
+    const etat = { ...position({ pions: { 'ROUGE-0': maison('ROUGE', 5) }, des: [1] }), essais: 4 };
+    const apres = jouer(etat, coupsPossibles(etat)[0]);
+    expect(apres.evenement).toEqual({ type: 'RELANCE', couleur: 'ROUGE' });
+    expect(apres.essais).toBe(0);
+    expect(joueurActif(lancerDe(apres, 2, toujours))).toBe('ROUGE');
   });
 });
 
@@ -491,7 +571,8 @@ describe('Classement', () => {
     expect(joueurActif(apres)).toBe('VERT');
     expect(joueursEnCourse(apres)).toEqual(['VERT', 'JAUNE']);
 
-    const tourJaune = lancerDe({ ...apres, tour: 2 }, 3);
+    // Jaune n'a aucun pion en jeu : sans essai en plus, son lancer raté passe la main à Vert.
+    const tourJaune = lancerDe({ ...apres, tour: 2 }, 3, () => 0.99);
     expect(joueurActif(tourJaune)).toBe('VERT');
   });
 

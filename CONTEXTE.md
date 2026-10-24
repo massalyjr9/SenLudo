@@ -53,7 +53,8 @@ Le règlement complet est dans `moteur/REGLES.md`. Tous les choix par défaut on
 - on est obligé de jouer si un coup est possible, les valeurs qui ne peuvent plus servir sont perdues ;
 - le propriétaire d'une maison peut capturer l'intrus qui s'y trouve, un intrus qui recule sur un pion adverse le capture ;
 - une capture faite avec une valeur autre que 6, ou un pion arrivé au centre (omé), donne une relance, prise après les valeurs restantes du tour ;
-- on ne peut pas sortir de sa base si un blocage adverse occupe sa case de départ.
+- on ne peut pas sortir de sa base si un blocage adverse occupe sa case de départ ;
+- un joueur sans pion en jeu (aucun sur la piste ni dans une maison) a entre 1 et 5 lancers pour faire un 6 (`ESSAIS_MAX_SANS_PION`, compteur `etat.essais`). Le nombre est tiré à chaque tour et jamais affiché, pour que les joueurs ne puissent pas le deviner. Ajouté parce que des joueurs trouvaient trop long d'attendre un 6 pour sortir.
 
 **Coup automatique** (ajouté en dernier) : quand tous les coups possibles reviennent au même, le jeu joue à la place du joueur humain après 0,4 s. Exemple : tous les pions en base et la série 6, 6, 3 : un pion est sorti tout seul (tiré au hasard, les pions en base sont interchangeables), puis le joueur choisit pour le 6 et le 3. Deux coups sont équivalents s'ils ont le même type, la même case de départ, les mêmes dés et la même destination. Sinon, le jeu explore toutes les façons de finir le tour : si elles mènent toutes au même résultat (positions, relance, joueur suivant), il joue aussi seul. Exemple : un dernier pion avec 6 puis 3 avance de 9 sans clic. Dès que l'ordre change quelque chose (une capture en chemin, une entrée dans la maison), le joueur décide.
 
