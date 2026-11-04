@@ -25,8 +25,6 @@ const DUREE_LANCER = 650;
 const DUREE_PAS = 140;
 /** Pause avant un coup joué à la place du joueur, pour qu'il voie ce qui se passe. */
 const DELAI_AUTOMATIQUE = 400;
-/** Pause avant que le dé se lance seul, avec le réglage « lancer automatique ». */
-const DELAI_LANCER_AUTO = 500;
 
 const attendre = (ms: number) => new Promise<void>((fin) => setTimeout(fin, ms));
 
@@ -68,7 +66,7 @@ export abstract class ControleurPartie {
   });
 
   private readonly sons = inject(SonsService);
-  /** Vitesse d'animation et lancer automatique, choisis à l'accueil. */
+  /** Vitesse d'animation, choisie à l'accueil. */
   protected readonly reglages = inject(ReglagesService);
   private file: Promise<void> = Promise.resolve();
 
@@ -143,15 +141,6 @@ export abstract class ControleurPartie {
     // Seulement quand on voit la partie se terminer, pas en retrouvant une partie déjà finie.
     if (suivant.phase === 'TERMINEE' && avant && avant.phase !== 'TERMINEE') this.surFinDePartie(suivant);
     this.jouerSiSansChoix(suivant);
-    this.lancerSiAutomatique(suivant);
-  }
-
-  /** Avec le réglage « lancer automatique », le dé part seul quand c'est au joueur de lancer. */
-  private lancerSiAutomatique(etat: EtatPartie) {
-    if (etat.phase !== 'LANCER' || !this.reglages.lancerAuto() || !this.peutAgir()) return;
-    setTimeout(() => {
-      if (this.etat() === etat && this.peutAgir()) this.lancer();
-    }, DELAI_LANCER_AUTO * this.reglages.facteur());
   }
 
   /** Quand tous les coups possibles reviennent au même, le joueur n'a pas à toucher de pion. */

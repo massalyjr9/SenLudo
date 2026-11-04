@@ -143,7 +143,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 - En ligne : bouton micro dans la barre (`VoixService`). Premier appui : rejoindre le chat vocal (micro et écoute) ; ensuite il coupe ou rétablit le micro. Badge micro sur la carte des joueurs présents, avatar qui brille quand le joueur parle.
 - Écran de victoire avec confettis, Rejouer ou Accueil. En ligne : Revanche (on voit qui l'a demandée et qui on attend), Nouvelle partie ou Accueil.
 - En ligne : bouton bulle dans la barre pour envoyer une phrase rapide, affichée 3 s dans une bulle sur la carte du joueur.
-- Réglages sur l'accueil (`ReglagesService`) : vitesse Lente / Normale / Rapide (multiplie les animations et l'attente des bots) et lancer du dé automatique.
+- Réglages sur l'accueil (`ReglagesService`) : vitesse Lente / Normale / Rapide (multiplie les animations et l'attente des bots). Le réglage « lancer du dé automatique » a été retiré : le joueur touche toujours le dé.
 - Lien d'invitation `https://senludo.onrender.com/r/CODE` (route `r/:invitation`) : boutons WhatsApp et Partager dans le salon. Le lien entre directement dans le salon si le nom est connu. Dans l'app installée, `appUrlOpen` ouvre le salon (filtre d'intention Android déjà en place). Il reste à publier `.well-known/assetlinks.json` (empreinte SHA-256 de la clé de signature Android) et `apple-app-site-association` avec le domaine associé dans Xcode ; sans eux, le lien ouvre la version web, qui marche aussi.
 - Version web : quand une nouvelle version est téléchargée en arrière-plan, un message « Nouvelle version disponible » propose de la charger (`MiseAJourService`, revérifie au retour dans l'app, au plus toutes les 15 min).
 - Orientation portrait, icône et écran de démarrage générés depuis `app/assets/sources/`.
@@ -185,6 +185,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 12. Partie rapide : file d'attente, partie à 4 lancée automatiquement.
 13. Essais en plus (1 à 5, secrets) pour sortir sans pion en jeu ; délais de 25 s et 30 s ; lien d'invitation WhatsApp, revanche, phrases rapides, vitesse et lancer automatique.
 14. Les relances secrètes sans pion en jeu sont remplacées par une chance de 6 qui monte d'un tour raté à l'autre, 6 garanti après 3 tours ratés.
+15. Retrait du réglage « lancer du dé automatique » (boutons « Je touche le dé » / « Automatique ») : le joueur touche toujours le dé.
 
 ## 12. Prochaines étapes
 

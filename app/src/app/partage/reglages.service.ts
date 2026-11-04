@@ -6,24 +6,16 @@ export type Vitesse = 'LENTE' | 'NORMALE' | 'RAPIDE';
 const FACTEURS: Record<Vitesse, number> = { LENTE: 1.5, NORMALE: 1, RAPIDE: 0.5 };
 
 const CLE_VITESSE = 'ludo-senegal.vitesse';
-const CLE_LANCER_AUTO = 'ludo-senegal.lancer-auto';
 
 /** Réglages de confort du joueur, gardés sur le téléphone. */
 @Injectable({ providedIn: 'root' })
 export class ReglagesService {
   readonly vitesse = signal<Vitesse>(lire(CLE_VITESSE, ['LENTE', 'NORMALE', 'RAPIDE'], 'NORMALE'));
-  /** Le dé se lance seul quand c'est au tour du joueur. */
-  readonly lancerAuto = signal(lire(CLE_LANCER_AUTO, ['oui', 'non'], 'non') === 'oui');
   readonly facteur = computed(() => FACTEURS[this.vitesse()]);
 
   choisirVitesse(vitesse: Vitesse) {
     this.vitesse.set(vitesse);
     ecrire(CLE_VITESSE, vitesse);
-  }
-
-  activerLancerAuto(actif: boolean) {
-    this.lancerAuto.set(actif);
-    ecrire(CLE_LANCER_AUTO, actif ? 'oui' : 'non');
   }
 }
 

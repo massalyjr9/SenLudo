@@ -133,28 +133,6 @@
           </button>
         }
       </div>
-
-      <p class="etiquette">Lancer du dé</p>
-      <div class="pastilles-choix" role="radiogroup" aria-label="Lancer du dé">
-        <button
-          type="button"
-          role="radio"
-          [class.choisi]="!reglages.lancerAuto()"
-          [attr.aria-checked]="!reglages.lancerAuto()"
-          (click)="reglages.activerLancerAuto(false)"
-        >
-          Je touche le dé
-        </button>
-        <button
-          type="button"
-          role="radio"
-          [class.choisi]="reglages.lancerAuto()"
-          [attr.aria-checked]="reglages.lancerAuto()"
-          (click)="reglages.activerLancerAuto(true)"
-        >
-          Automatique
-        </button>
-      </div>
     </section>
   </main>
 </ion-content>
