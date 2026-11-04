@@ -7,7 +7,7 @@ function de(...valeurs: number[]) {
   return () => valeurs.shift() ?? 1;
 }
 
-/** Sans pion en jeu, un tour compte de 1 à 5 lancers : on lance jusqu'à ce que la main passe. */
+/** Lance jusqu'à ce que la main passe. */
 function lancerTour(salon: Salon, couleur: Couleur) {
   while (joueurActif(salon.etat!) === couleur) expect(salon.lancer(couleur).ok).toBe(true);
 }
@@ -113,7 +113,7 @@ describe('Salon', () => {
     const { salon, participants } = salonAvec(['Awa', 'Moussa', 'Fatou'], 3);
     salon.demarrer('ROUGE', false);
     const exclus: (string | null)[] = [];
-    // Avec des 1, personne ne sort : chaque tour se résume à quelques lancers ratés, qui coûtent une seule chance.
+    // Avec des 1, personne ne sort : chaque tour se résume à un lancer raté, qui coûte une chance.
     for (let tour = 0; tour < CHANCES_MAX; tour++) {
       exclus.push(expirerTour(salon));
       lancerTour(salon, 'VERT');

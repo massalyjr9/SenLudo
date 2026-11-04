@@ -81,7 +81,7 @@ export class Salon {
   constructor(
     readonly code: string,
     nombreJoueurs: number,
-    private readonly tirage: () => number,
+    private readonly tirage: (etat: EtatPartie) => number,
   ) {
     const places = PLACES_PAR_NOMBRE[nombreJoueurs];
     if (!places) throw new Error('Nombre de joueurs invalide');
@@ -286,7 +286,7 @@ export class Salon {
   private lancerPour(par: Couleur, automatique: boolean): Resultat {
     const verification = this.verifierTour(par, 'LANCER');
     if (!verification.ok) return verification;
-    const valeur = this.tirage();
+    const valeur = this.tirage(this.etat!);
     this.etat = lancerDe(this.etat!, valeur);
     this.derniereAction = { type: 'LANCER', valeur };
     this.apresAction(par, automatique);

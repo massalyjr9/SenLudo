@@ -10,7 +10,7 @@
 1. On lance d'abord tous ses dés. Chaque 6 oblige à relancer, sans se déplacer.
 2. La série s'arrête au premier résultat qui n'est pas un 6. Exemple : 6, 6, 3.
 3. Six 6 d'affilée : les six 6 sont perdus et la main passe au joueur suivant.
-   Si le joueur n'a aucun pion en jeu (aucun sur la piste ni dans une maison : tous en base, prisonniers ou arrivés), il a entre 1 et 5 lancers pour faire un 6. Ce nombre est tiré au hasard à chaque tour et n'est jamais montré au joueur. Les lancers ratés sont perdus ; dès qu'un 6 sort, la série continue normalement.
+   Si le joueur n'a aucun pion en jeu (aucun sur la piste ni dans une maison : tous en base, prisonniers ou arrivés), il ne relance pas : un premier lancer sans 6 passe la main. Mais chaque tour raté ainsi augmente sa chance de faire 6 au premier lancer de son tour suivant : 1 chance sur 6 au départ, puis 44 %, 72 %, et un 6 garanti après 3 tours ratés d'affilée. Un 6 remet le compteur à zéro. Les autres valeurs du dé restent aussi probables entre elles.
 4. Le joueur répartit ensuite les valeurs entre ses pions, dans l'ordre qu'il veut. Un même pion peut prendre plusieurs valeurs.
 5. On est obligé de jouer si un coup est possible. Les valeurs qui ne peuvent plus servir sont perdues.
 

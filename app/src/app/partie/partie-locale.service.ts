@@ -12,6 +12,7 @@ import {
   joueursEnCourse,
   lancerDe,
   terminerPartie,
+  tirerDe,
 } from 'ludo-senegal-moteur';
 import { PosthogService } from '../partage/posthog.service';
 import { StatistiquesService } from '../partage/statistiques.service';
@@ -92,12 +93,12 @@ export class PartieLocaleService extends ControleurPartie {
     this.active = true;
     this.debut = null;
     this.statistiques.envoyer('partie_reprise', { mode: 'locale' });
-    // Les sauvegardes plus anciennes n'ont ni classement, ni disqualifiés, ni relance, ni essais.
+    // Les sauvegardes plus anciennes n'ont ni classement, ni disqualifiés, ni relance, ni tours sans 6.
     const etat = sauvegarde.etat;
     this.afficherEtat({
       ...etat,
       relance: etat.relance ?? false,
-      essais: etat.essais ?? 0,
+      toursSansSix: etat.toursSansSix ?? {},
       classement: etat.classement ?? [],
       disqualifies: etat.disqualifies ?? [],
     });
@@ -132,7 +133,7 @@ export class PartieLocaleService extends ControleurPartie {
 
   private lancerPour() {
     const etat = this.etat()!;
-    const valeur = 1 + Math.floor(Math.random() * 6);
+    const valeur = tirerDe(etat);
     this.afficherLancer(valeur, lancerDe(etat, valeur));
   }
 

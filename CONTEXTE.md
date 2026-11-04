@@ -54,7 +54,7 @@ Le règlement complet est dans `moteur/REGLES.md`. Tous les choix par défaut on
 - le propriétaire d'une maison peut capturer l'intrus qui s'y trouve, un intrus qui recule sur un pion adverse le capture ;
 - une capture faite avec une valeur autre que 6, ou un pion arrivé au centre (omé), donne une relance, prise après les valeurs restantes du tour ;
 - on ne peut pas sortir de sa base si un blocage adverse occupe sa case de départ ;
-- un joueur sans pion en jeu (aucun sur la piste ni dans une maison) a entre 1 et 5 lancers pour faire un 6 (`ESSAIS_MAX_SANS_PION`, compteur `etat.essais`). Le nombre est tiré à chaque tour et jamais affiché, pour que les joueurs ne puissent pas le deviner. Ajouté parce que des joueurs trouvaient trop long d'attendre un 6 pour sortir.
+- un joueur sans pion en jeu (aucun sur la piste ni dans une maison) ne relance pas pendant son tour, mais chaque tour raté faute de 6 augmente sa chance de faire 6 au premier lancer du tour suivant : 1/6, puis 44 %, 72 %, et 6 garanti après 3 tours ratés d'affilée (`TOURS_SANS_SIX_MAX`, compteur `etat.toursSansSix` par joueur, remis à zéro par un 6). Le dé est tiré par `tirerDe` (moteur), utilisé par l'application et le serveur. Ajouté parce que des joueurs trouvaient trop long d'attendre un 6 pour sortir ; remplace les 1 à 5 relances secrètes pendant le tour, retirées.
 
 **Coup automatique** (ajouté en dernier) : quand tous les coups possibles reviennent au même, le jeu joue à la place du joueur humain après 0,4 s. Exemple : tous les pions en base et la série 6, 6, 3 : un pion est sorti tout seul (tiré au hasard, les pions en base sont interchangeables), puis le joueur choisit pour le 6 et le 3. Deux coups sont équivalents s'ils ont le même type, la même case de départ, les mêmes dés et la même destination. Sinon, le jeu explore toutes les façons de finir le tour : si elles mènent toutes au même résultat (positions, relance, joueur suivant), il joue aussi seul. Exemple : un dernier pion avec 6 puis 3 avance de 9 sans clic. Dès que l'ordre change quelque chose (une capture en chemin, une entrée dans la maison), le joueur décide.
 
@@ -153,7 +153,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 - Salons à code de 5 caractères, 2 à 4 places (à 2 : rouge contre jaune). L'hôte démarre, avec ou sans bots pour compléter.
 - Partie rapide (`serveur/src/file-attente.ts`) : file d'attente commune ; dès que 4 joueurs attendent, le serveur crée un salon et démarre la partie. Si le premier attend depuis 45 s et qu'au moins 2 joueurs sont là, la partie part avec des bots aux places vides (options `tailleRapide`, `attenteRapide`). Messages `recherche:chercher`, `recherche:annuler`, `recherche:maj`, `recherche:trouvee`.
 - Le serveur lance le dé et valide chaque coup avec le moteur.
-- Délais : 25 s pour lancer, 30 s pour choisir un coup ; passé ce délai, le serveur joue à la place du joueur, puis enchaîne la suite de son tour sans nouveau délai (sinon un absent avec plusieurs essais bloquerait la partie). Chaque tour où le serveur a dû jouer à sa place lui coûte une chance (cumulées sur la partie) ; après 4 chances perdues, il est disqualifié : ses pions quittent le plateau et il est classé dernier. Quitter pendant la partie disqualifie tout de suite. Un joueur disqualifié ne peut pas revenir. La partie continue jusqu'au classement complet, et s'arrête dès qu'aucun humain n'est plus en course.
+- Délais : 25 s pour lancer, 30 s pour choisir un coup ; passé ce délai, le serveur joue à la place du joueur, puis enchaîne la suite de son tour sans nouveau délai (sinon un absent qui enchaîne des 6 bloquerait la partie). Chaque tour où le serveur a dû jouer à sa place lui coûte une chance (cumulées sur la partie) ; après 4 chances perdues, il est disqualifié : ses pions quittent le plateau et il est classé dernier. Quitter pendant la partie disqualifie tout de suite. Un joueur disqualifié ne peut pas revenir. La partie continue jusqu'au classement complet, et s'arrête dès qu'aucun humain n'est plus en course.
 - Chat vocal (WebRTC, audio direct entre téléphones) : le serveur garde qui l'a rejoint (`voix` dans `JoueurSalon`) et relaie seulement les signaux de mise en relation (`voix:etat`, `voix:signal`), entre deux joueurs du même salon qui l'ont rejoint, avec une limite de débit séparée. Relais TURN de Cloudflare (`serveur/src/turn.ts`) : le serveur demande des identifiants valables 24 h avec `TURN_CLE_ID` et `TURN_JETON_API` (secrets Render), les garde en cache et les donne aux joueurs d'un salon (`voix:serveurs`). Sans ces variables, l'app se rabat sur les serveurs STUN de `environment.serveursIce`.
 - Revanche (`partie:revanche`) : une fois la partie finie, chaque joueur la demande ; elle démarre dans le même salon quand tous les humains encore présents l'ont demandée. La place d'un joueur parti est prise par un bot, chances et disqualifications repartent de zéro (`revanche` dans `JoueurSalon`).
 - Phrases rapides (`partie:phrase`) : seul l'indice dans `PHRASES_RAPIDES` (protocole) circule, pas de texte libre ; 5 par 10 s au plus, réservées aux humains encore dans la partie.
@@ -165,7 +165,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 
 | Partie | Commande | Contenu |
 |---|---|---|
-| `moteur` | `npm test`, `npm run typecheck` | 154 tests : règles (dont coup automatique et essais sans pion en jeu), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
+| `moteur` | `npm test`, `npm run typecheck` | 153 tests : règles (dont coup automatique et chance de 6 accrue sans pion en jeu), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
 | `app` | `npm test` | 16 tests : géométrie du plateau, libellés des choix, configuration de l'accueil, liens d'invitation |
 | `serveur` | `npm test` | 49 tests : limiteur, logique des salons, revanche, phrases rapides, file d’attente, chat vocal, relais TURN, intégration Socket.IO avec de vrais clients |
 
@@ -184,6 +184,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 11. Chat vocal en ligne (WebRTC), permissions micro Android et iOS.
 12. Partie rapide : file d'attente, partie à 4 lancée automatiquement.
 13. Essais en plus (1 à 5, secrets) pour sortir sans pion en jeu ; délais de 25 s et 30 s ; lien d'invitation WhatsApp, revanche, phrases rapides, vitesse et lancer automatique.
+14. Les relances secrètes sans pion en jeu sont remplacées par une chance de 6 qui monte d'un tour raté à l'autre, 6 garanti après 3 tours ratés.
 
 ## 12. Prochaines étapes
 

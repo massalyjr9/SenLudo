@@ -25,6 +25,7 @@ import {
   ReponseSimple,
   SignalVoix,
   TAILLE_SDP_MAX,
+  tirerDe,
 } from 'ludo-senegal-moteur';
 import { Server, Socket } from 'socket.io';
 import { FileAttente } from './file-attente.js';
@@ -110,6 +111,11 @@ interface EvenementsServeur {
 }
 
 type Rappel<T> = (reponse: T) => void;
+
+/** Dé des salons, tiré avec le hasard cryptographique de Node. */
+function tirerDeSur(etat: EtatPartie): number {
+  return tirerDe(etat, () => randomInt(2 ** 32) / 2 ** 32);
+}
 
 /** Ne laisse passer que des signaux WebRTC bien formés et de taille raisonnable. */
 function signalValide(signal: unknown): signal is SignalVoix {
@@ -272,7 +278,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
         if (salons.size >= config.maxSalons) break;
         continue;
       }
-      const salon = new Salon(nouveauCode(), config.tailleRapide, () => randomInt(1, 7));
+      const salon = new Salon(nouveauCode(), config.tailleRapide, tirerDeSur);
       salons.set(salon.code, salon);
       presents.forEach(({ socket, nom }, i) => {
         const resultat = salon.ajouter(nom);
@@ -311,7 +317,7 @@ export function creerServeur(options: Partial<OptionsServeur> = {}) {
 
       file.retirer(socket.id);
       quitterSalonActuel(socket);
-      const salon = new Salon(nouveauCode(), demande.nombreJoueurs, () => randomInt(1, 7));
+      const salon = new Salon(nouveauCode(), demande.nombreJoueurs, tirerDeSur);
       salons.set(salon.code, salon);
       const resultat = salon.ajouter(nom);
       if (!resultat.ok) return repondreA(resultat);

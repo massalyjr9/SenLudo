@@ -71,7 +71,7 @@ export class ReglesPage {
       points: [
         'Chaque 6 fait relancer. La série s’arrête au premier dé qui n’est pas un 6.',
         'Six 6 d’affilée : tout est perdu et la main passe.',
-        'Si aucun de tes pions n’est en jeu (tous en base, en prison ou arrivés), le dé peut t’accorder quelques lancers de plus pour faire un 6.',
+        'Si aucun de tes pions n’est en jeu (tous en base, en prison ou arrivés), chaque tour sans 6 augmente ta chance d’en faire un au tour suivant. Après 3 tours ratés, le 6 est garanti.',
         'Tu relances aussi après avoir amené un pion au centre (omé), ou capturé un pion avec un autre chiffre que 6. Tu joues d’abord tes valeurs restantes.',
         'Tu répartis ensuite les valeurs entre tes pions, dans l’ordre que tu veux.',
         'Si un coup est possible, tu dois le jouer.',

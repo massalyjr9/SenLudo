@@ -12,8 +12,9 @@ import {
   joueursEnCourse,
   lancerDe,
   terminerPartie,
+  tirerDe,
 } from '../src/moteur.js';
-import { ESSAIS_MAX_SANS_PION } from '../src/plateau.js';
+import { TOURS_SANS_SIX_MAX } from '../src/plateau.js';
 import type { Coup } from '../src/types.js';
 import { arrive, coupsDe, generateur, maison, piste, position, positionDe, prisonnier } from './outils.js';
 
@@ -80,81 +81,63 @@ describe('Le dé', () => {
   });
 });
 
-describe('Essais en plus quand aucun pion n’est en jeu', () => {
-  // Tirages forcés : 0 accorde toujours un essai de plus, 0.99 n'en accorde jamais.
-  const toujours = () => 0;
-  const jamais = () => 0.99;
+describe('Plus de chances de faire 6 après des tours ratés sans pion en jeu', () => {
   const depart = () => creerPartie(['ROUGE', 'VERT']);
-
-  it('pions tous en base : un lancer raté peut être suivi d’un autre essai', () => {
-    const premier = lancerDe(depart(), 4, toujours);
-    expect(premier.phase).toBe('LANCER');
-    expect(joueurActif(premier)).toBe('ROUGE');
-    expect(premier.des).toEqual([]);
-    expect(premier.essais).toBe(1);
-
-    const fin = lancerDe(premier, 2, jamais);
-    expect(fin.evenement).toEqual({ type: 'DES_PERDUS', couleur: 'ROUGE' });
-    expect(joueurActif(fin)).toBe('VERT');
-    expect(fin.essais).toBe(0);
-  });
-
-  it('jamais plus de 5 lancers, même avec les tirages les plus favorables', () => {
-    let etat = depart();
-    for (let i = 1; i < ESSAIS_MAX_SANS_PION; i++) etat = lancerDe(etat, 4, toujours);
-    expect(joueurActif(etat)).toBe('ROUGE');
-    expect(joueurActif(lancerDe(etat, 4, toujours))).toBe('VERT');
-  });
-
-  it('le nombre d’essais est tiré entre 1 et 5, chacun aussi souvent', () => {
+  /** Fréquence des 6 tirés pour le joueur actif. */
+  function frequenceSix(etat: ReturnType<typeof depart>, tirages = 20000) {
     const aleatoire = generateur(7);
-    const compte = [0, 0, 0, 0, 0, 0];
-    const tours = 20000;
-    for (let t = 0; t < tours; t++) {
-      let etat = depart();
-      let lancers = 0;
-      while (joueurActif(etat) === 'ROUGE') {
-        etat = lancerDe(etat, 4, aleatoire);
-        lancers++;
-      }
-      compte[lancers]++;
-    }
-    expect(compte[0]).toBe(0);
-    for (let n = 1; n <= ESSAIS_MAX_SANS_PION; n++) expect(compte[n] / tours).toBeCloseTo(0.2, 1);
+    let six = 0;
+    for (let i = 0; i < tirages; i++) if (tirerDe(etat, aleatoire) === 6) six++;
+    return six / tirages;
+  }
+
+  it('un lancer sans 6 ne donne pas de relance : la main passe', () => {
+    const etat = lancerDe(depart(), 4);
+    expect(etat.evenement).toEqual({ type: 'DES_PERDUS', couleur: 'ROUGE' });
+    expect(joueurActif(etat)).toBe('VERT');
+    expect(etat.toursSansSix).toEqual({ ROUGE: 1 });
   });
 
-  it('un 6 à l’essai suivant lance une série normale', () => {
-    const etat = [3, 6, 4].reduce((e, v) => lancerDe(e, v, toujours), depart());
-    expect(etat.phase).toBe('JOUER');
-    expect(etat.des).toEqual([6, 4]);
-    expect(coupsPossibles(etat).some((c) => c.type === 'SORTIR')).toBe(true);
+  it('les tours ratés s’ajoutent d’un tour à l’autre, un 6 remet à zéro', () => {
+    let etat = depart();
+    for (const valeur of [4, 2, 3, 5]) etat = lancerDe(etat, valeur);
+    expect(etat.toursSansSix).toEqual({ ROUGE: 2, VERT: 2 });
+    etat = lancerDe(etat, 6);
+    expect(etat.toursSansSix).toEqual({ ROUGE: 0, VERT: 2 });
+  });
+
+  it('dé normal au départ : chaque valeur à 1 chance sur 6', () => {
+    const aleatoire = generateur(3);
+    const compte = [0, 0, 0, 0, 0, 0, 0];
+    const tirages = 30000;
+    for (let i = 0; i < tirages; i++) compte[tirerDe(depart(), aleatoire)]++;
+    expect(compte[0]).toBe(0);
+    for (let v = 1; v <= 6; v++) expect(compte[v] / tirages).toBeCloseTo(1 / 6, 1);
+  });
+
+  it('la chance de 6 monte à chaque tour raté, puis le 6 est garanti', () => {
+    const avec = (rates: number) => ({ ...depart(), toursSansSix: { ROUGE: rates } });
+    const frequences = Array.from({ length: TOURS_SANS_SIX_MAX + 1 }, (_, rates) => frequenceSix(avec(rates)));
+    for (let i = 1; i < frequences.length; i++) expect(frequences[i]).toBeGreaterThan(frequences[i - 1]);
+    expect(frequences[TOURS_SANS_SIX_MAX]).toBe(1);
+    expect(frequenceSix(avec(TOURS_SANS_SIX_MAX + 4))).toBe(1);
   });
 
   it('compte aussi les pions prisonniers ou arrivés comme hors jeu', () => {
-    const etat = lancerDe(position({ pions: { 'ROUGE-0': arrive(), 'ROUGE-1': prisonnier('VERT') } }), 4, toujours);
-    expect(etat.phase).toBe('LANCER');
-    expect(joueurActif(etat)).toBe('ROUGE');
+    const etat = lancerDe(position({ pions: { 'ROUGE-0': arrive(), 'ROUGE-1': prisonnier('VERT') } }), 4);
+    expect(etat.toursSansSix.ROUGE).toBe(1);
   });
 
-  it('un seul lancer dès qu’un pion est sur la piste ou dans une maison', () => {
-    const surPiste = position({ pions: { 'ROUGE-0': piste(10), 'VERT-0': piste(12), 'VERT-1': piste(12) } });
-    expect(joueurActif(lancerDe(surPiste, 4, toujours))).toBe('VERT');
-    const intrus = position({ pions: { 'ROUGE-0': maison('VERT', 3) } });
-    expect(joueurActif(lancerDe(intrus, 4, toujours))).toBe('VERT');
+  it('aucun avantage dès qu’un pion est sur la piste ou dans une maison', () => {
+    const surPiste = { ...position({ pions: { 'ROUGE-0': piste(10) } }), toursSansSix: { ROUGE: TOURS_SANS_SIX_MAX } };
+    expect(frequenceSix(surPiste)).toBeCloseTo(1 / 6, 1);
+    expect(lancerDe(surPiste, 4).toursSansSix.ROUGE).toBe(TOURS_SANS_SIX_MAX);
   });
 
-  it('pas d’essai en plus après une série de 6 : 6 puis 4 se joue', () => {
-    const etat = [6, 4].reduce((e, v) => lancerDe(e, v, toujours), depart());
-    expect(etat.phase).toBe('JOUER');
-    expect(etat.essais).toBe(0);
-  });
-
-  it('la relance après un pion arrivé au centre repart de zéro essai', () => {
-    const etat = { ...position({ pions: { 'ROUGE-0': maison('ROUGE', 5) }, des: [1] }), essais: 4 };
-    const apres = jouer(etat, coupsPossibles(etat)[0]);
-    expect(apres.evenement).toEqual({ type: 'RELANCE', couleur: 'ROUGE' });
-    expect(apres.essais).toBe(0);
-    expect(joueurActif(lancerDe(apres, 2, toujours))).toBe('ROUGE');
+  it('seul le premier lancer du tour est favorisé : après un 6, la série est normale', () => {
+    const apresSix = lancerDe({ ...depart(), toursSansSix: { ROUGE: TOURS_SANS_SIX_MAX } }, 6);
+    expect(frequenceSix(apresSix)).toBeCloseTo(1 / 6, 1);
+    expect(lancerDe(apresSix, 4).toursSansSix.ROUGE).toBe(0);
   });
 });
 
@@ -571,8 +554,8 @@ describe('Classement', () => {
     expect(joueurActif(apres)).toBe('VERT');
     expect(joueursEnCourse(apres)).toEqual(['VERT', 'JAUNE']);
 
-    // Jaune n'a aucun pion en jeu : sans essai en plus, son lancer raté passe la main à Vert.
-    const tourJaune = lancerDe({ ...apres, tour: 2 }, 3, () => 0.99);
+    // Jaune n'a aucun pion en jeu : son lancer raté passe la main à Vert.
+    const tourJaune = lancerDe({ ...apres, tour: 2 }, 3);
     expect(joueurActif(tourJaune)).toBe('VERT');
   });
 
