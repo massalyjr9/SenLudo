@@ -10,6 +10,8 @@ export const POIDS_BOT = {
   sortie: 600,
   liberation: 500,
   entreeMaison: 300,
+  /** Entrer sans capture dans une maison adverse : le pion y reste coincé jusqu'à des 6. */
+  attenteMaisonAdverse: -600,
   menace: -400,
   miseAAbri: 200,
   blocage: 100,
@@ -53,6 +55,14 @@ export function noterCoup(etat: EtatPartie, coup: Coup): number {
     pion.position.type === 'PISTE'
   ) {
     note += POIDS_BOT.entreeMaison;
+  }
+  if (
+    coup.destination.type === 'MAISON' &&
+    coup.destination.couleur !== couleur &&
+    pion.position.type === 'PISTE' &&
+    coup.captures.length === 0
+  ) {
+    note += POIDS_BOT.attenteMaisonAdverse;
   }
 
   const menaceAvant = estMenace(etat, pion.position, couleur);

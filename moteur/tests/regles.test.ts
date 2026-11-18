@@ -75,7 +75,7 @@ describe('Le dé', () => {
 
   it('sans coup possible, les valeurs sont perdues et la main passe', () => {
     // Le seul pion en jeu est bloqué : un blocage vert l'empêche d'avancer de 4.
-    const etat = lancerDe(position({ pions: { 'ROUGE-0': piste(10), 'VERT-0': piste(12), 'VERT-1': piste(12) } }), 4);
+    const etat = lancerDe(position({ pions: { 'ROUGE-0': piste(14), 'VERT-0': piste(16), 'VERT-1': piste(16) } }), 4);
     expect(etat.evenement).toEqual({ type: 'DES_PERDUS', couleur: 'ROUGE' });
     expect(joueurActif(etat)).toBe('VERT');
   });
@@ -375,18 +375,53 @@ describe('Arrivée devant la maison', () => {
     expect(coups.map((c) => c.destination)).toContainEqual(piste(13));
   });
 
-  it('on n’entre pas dans une maison adverse sans y capturer', () => {
-    const etat = position({ pions: { 'ROUGE-0': piste(9), 'VERT-0': maison('VERT', 3) }, des: [4] });
-    expect(coupsDe(coupsPossibles(etat), 'ROUGE-0').map((c) => c.destination)).toEqual([piste(13)]);
+  it('on peut entrer dans la maison vide d’un adversaire en course pour l’y attendre', () => {
+    const etat = position({ pions: { 'ROUGE-0': piste(9) }, des: [4] });
+    const entrer = trouver(coupsDe(coupsPossibles(etat), 'ROUGE-0'), (c) => c.destination.type === 'MAISON');
+    expect(entrer.destination).toEqual(maison('VERT', 2));
+    expect(entrer.captures).toEqual([]);
+    expect(positionDe(jouer(etat, entrer), 'ROUGE-0')).toEqual(maison('VERT', 2));
   });
 
-  it('l’intrus ne peut plus avancer et chaque 6 le fait reculer d’une case', () => {
+  it('on n’entre pas dans la maison vide d’une couleur absente de la partie', () => {
+    // Partie ROUGE contre VERT : la maison jaune s'ouvre sur la case 24.
+    const etat = position({ pions: { 'ROUGE-0': piste(22) }, des: [4] });
+    expect(coupsDe(coupsPossibles(etat), 'ROUGE-0').map((c) => c.destination)).toEqual([piste(26)]);
+  });
+
+  it('on n’entre pas dans la maison vide d’un adversaire qui a fini', () => {
+    const etat = position({ pions: { 'ROUGE-0': piste(9) }, des: [4] });
+    const fini = { ...etat, classement: ['VERT' as const] };
+    expect(coupsDe(coupsPossibles(fini), 'ROUGE-0').map((c) => c.destination)).toEqual([piste(13)]);
+  });
+
+  it('l’intrus qui attend capture en reculant le pion qui rentre derrière lui', () => {
+    let etat = position({ pions: { 'ROUGE-0': maison('VERT', 2), 'VERT-0': piste(10) }, actif: 'VERT', des: [2] });
+    etat = jouer(etat, trouver(coupsPossibles(etat), (c) => c.pionId === 'VERT-0' && c.destination.type === 'MAISON'));
+    expect(positionDe(etat, 'VERT-0')).toEqual(maison('VERT', 1));
+    const recul = trouver(coupsPossibles(position({ pions: { 'ROUGE-0': maison('VERT', 2), 'VERT-0': maison('VERT', 1) }, des: [6, 2] })), (c) => c.type === 'RECULER');
+    expect(recul.captures).toEqual(['VERT-0']);
+  });
+
+  it('l’intrus n’avance pas sans capturer et chaque 6 le fait reculer d’une case', () => {
     const pions = { 'ROUGE-0': maison('VERT', 2) };
     expect(coupsDe(coupsPossibles(position({ pions, des: [3] })), 'ROUGE-0')).toEqual([]);
     const recul = coupsDe(coupsPossibles(position({ pions, des: [6, 3] })), 'ROUGE-0');
     expect(recul).toHaveLength(1);
-    expect(recul[0].type).toBe('RECULER');
-    expect(recul[0].destination).toEqual(maison('VERT', 1));
+    expect(recul[0]).toMatchObject({ type: 'RECULER', destination: maison('VERT', 1) });
+  });
+
+  it('l’intrus n’arrive jamais au centre de la maison adverse', () => {
+    // Même avec un pion vert à prendre plus loin, la valeur qui dépasse le dernier pas est refusée.
+    const etat = position({ pions: { 'ROUGE-0': maison('VERT', 3), 'VERT-0': maison('VERT', 5) }, des: [4] });
+    expect(coupsDe(coupsPossibles(etat), 'ROUGE-0')).toEqual([]);
+  });
+
+  it('l’intrus qui avance sur un pion adverse le capture', () => {
+    const etat = position({ pions: { 'ROUGE-0': maison('VERT', 1), 'VERT-0': maison('VERT', 4) }, des: [3] });
+    const avance = trouver(coupsPossibles(etat), (c) => c.pionId === 'ROUGE-0');
+    expect(avance.captures).toEqual(['VERT-0']);
+    expect(positionDe(jouer(etat, avance), 'VERT-0')).toEqual(prisonnier('ROUGE'));
   });
 
   it('sorti du couloir, l’intrus rejoue normalement', () => {
@@ -443,31 +478,31 @@ describe('Coup automatique', () => {
 
   it('joue seul le dernier pion quand il n’a qu’un coup', () => {
     const etat = position({
-      pions: { 'ROUGE-0': arrive(), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': piste(10) },
+      pions: { 'ROUGE-0': arrive(), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': piste(14) },
       des: [4],
     });
     expect(coupAutomatique(etat)).toMatchObject({ type: 'AVANCER', pionId: 'ROUGE-3', des: [4] });
   });
 
   it('traite deux pions d’un même blocage comme interchangeables', () => {
-    const etat = position({ pions: { 'ROUGE-0': piste(10), 'ROUGE-1': piste(10) }, des: [3] });
-    expect(coupAutomatique(etat)?.destination).toEqual(piste(13));
+    const etat = position({ pions: { 'ROUGE-0': piste(14), 'ROUGE-1': piste(14) }, des: [3] });
+    expect(coupAutomatique(etat)?.destination).toEqual(piste(17));
   });
 
   it('joue seul le dernier pion quand l’ordre des valeurs ne change rien (6 puis 3)', () => {
     const etat = position({
-      pions: { 'ROUGE-0': arrive(), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': piste(10) },
+      pions: { 'ROUGE-0': arrive(), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': piste(14) },
       des: [6, 3],
     });
     const coup = coupAutomatique(etat);
     expect(coup?.pionId).toBe('ROUGE-3');
     const fin = jouer(jouer(etat, coup!), coupAutomatique(jouer(etat, coup!))!);
-    expect(positionDe(fin, 'ROUGE-3')).toEqual(piste(19));
+    expect(positionDe(fin, 'ROUGE-3')).toEqual(piste(23));
   });
 
   it('joue seul l’unique pion sorti quand les autres sont en base et que le dé n’a pas fait 6', () => {
-    const etat = position({ pions: { 'ROUGE-0': piste(10) }, des: [4] });
-    expect(coupAutomatique(etat)).toMatchObject({ pionId: 'ROUGE-0', destination: piste(14) });
+    const etat = position({ pions: { 'ROUGE-0': piste(14) }, des: [4] });
+    expect(coupAutomatique(etat)).toMatchObject({ pionId: 'ROUGE-0', destination: piste(18) });
   });
 
   it('laisse choisir si l’ordre change le résultat (une capture en chemin)', () => {

@@ -37,9 +37,9 @@
 ## Arrivée devant la maison
 
 17. Quand un pion passe devant l'entrée de sa maison, il choisit : rentrer ou refaire un tour. Ce choix revient à chaque passage.
-18. Un pion peut entrer dans la maison d'un adversaire uniquement pour y capturer un pion, en tombant pile dessus.
-19. Il devient alors un intrus : il ne peut plus avancer, et chaque 6 le fait reculer d'une case. Depuis le premier pas du couloir, il revient sur la case d'entrée de la maison, puis il rejoue normalement.
-20. Un intrus qui recule sur un pion adverse le capture. Le propriétaire de la maison peut capturer l'intrus.
+18. Un pion peut entrer dans la maison d'un adversaire encore en course : pour y capturer un pion en tombant pile dessus, ou même si elle est vide, pour attendre qu'un pion adverse y rentre. On n'entre pas dans la maison vide d'une couleur absente de la partie ou qui a déjà fini.
+19. Il devient alors un intrus : il avance dans le couloir avec une valeur de 1 à 5 seulement pour capturer un pion adverse en tombant pile dessus, et il ne peut jamais arriver au centre de cette maison ; chaque 6 le fait reculer d'une case. Depuis le premier pas du couloir, il revient sur la case d'entrée de la maison, puis il rejoue normalement.
+20. Un intrus qui recule sur un pion adverse le capture : c'est ainsi qu'un pion qui attend dans une maison prend celui qui rentre derrière lui. Le propriétaire de la maison peut capturer l'intrus.
 
 ## Fin de partie
 

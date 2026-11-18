@@ -76,4 +76,13 @@ describe('Bot', () => {
     const etat = position({ pions: { 'ROUGE-0': piste(5), 'ROUGE-1': piste(27), 'VERT-0': piste(30) }, des: [3] });
     expect(choisirCoupBot(etat, premier, 'DIFFICILE')?.pionId).toBe('ROUGE-1');
   });
+
+  it('n’entre pas dans une maison adverse vide quand il peut avancer', () => {
+    const etat = position({ pions: { 'ROUGE-0': piste(9) }, des: [4] });
+    expect(coupsPossibles(etat).some((c) => c.destination.type === 'MAISON')).toBe(true);
+    for (const niveau of ['NORMAL', 'DIFFICILE'] as const) {
+      // Une valeur aléatoire haute écarte la part de hasard du niveau Normal.
+      expect(choisirCoupBot(etat, () => 0.99, niveau)?.destination).toEqual(piste(13));
+    }
+  });
 });

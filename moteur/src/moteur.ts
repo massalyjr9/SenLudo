@@ -192,10 +192,11 @@ interface Trajet {
 /**
  * Tous les trajets d'exactement `valeur` cases pour un pion sur la piste ou dans sa maison.
  * Un trajet est abandonné dès qu'il rencontre un blocage adverse.
- * On n'entre dans une maison adverse que pour finir sur un pion adverse.
+ * On peut finir dans la maison d'un adversaire encore en course, pour y capturer un pion ou l'y attendre.
  */
 function trajetsAvancer(etat: EtatPartie, pion: Pion, valeur: number): Trajet[] {
   const trajets: Trajet[] = [];
+  const enCourse = joueursEnCourse(etat);
   const explorer = (position: Position, chemin: Position[]) => {
     const restant = valeur - chemin.length;
     for (const suivante of casesSuivantes(position, pion.couleur)) {
@@ -207,8 +208,9 @@ function trajetsAvancer(etat: EtatPartie, pion: Pion, valeur: number): Trajet[] 
       const adversaires = adversairesSur(etat, suivante, pion.couleur);
       if (adversaires.length >= 2) continue;
       if (restant === 1) {
+        // Maison vide d'une couleur absente ou qui a fini : y entrer enfermerait le pion pour rien.
         const maisonAdverse = suivante.type === 'MAISON' && suivante.couleur !== pion.couleur;
-        if (maisonAdverse && adversaires.length === 0) continue;
+        if (maisonAdverse && adversaires.length === 0 && !enCourse.includes(suivante.couleur)) continue;
         trajets.push({ chemin: nouveauChemin, captures: adversaires.map((p) => p.id) });
       } else {
         explorer(suivante, nouveauChemin);
@@ -247,11 +249,23 @@ function coupsDuPion(etat: EtatPartie, pion: Pion): Coup[] {
 
     case 'MAISON':
       if (estIntrus(pion)) {
-        if (nombreDeSix === 0) return coups;
-        const destination = casePrecedenteIntrus(position);
-        const adversaires = adversairesSur(etat, destination, pion.couleur);
-        if (adversaires.length < 2) {
-          coups.push({ type: 'RECULER', pionId: pion.id, des: [6], destination, captures: adversaires.map((p) => p.id) });
+        // Chez l'adversaire : un 6 fait reculer d'une case. Les valeurs de 1 à 5 font avancer dans le couloir
+        // seulement pour capturer, sans jamais arriver au centre (casesSuivantes s'arrête au dernier pas).
+        // Sans cette limite, l'obligation de jouer repousserait l'intrus au fond et il ne ressortirait plus.
+        if (nombreDeSix > 0) {
+          const destination = casePrecedenteIntrus(position);
+          const adversaires = adversairesSur(etat, destination, pion.couleur);
+          if (adversaires.length < 2) {
+            coups.push({ type: 'RECULER', pionId: pion.id, des: [6], destination, captures: adversaires.map((p) => p.id) });
+          }
+        }
+        for (const valeur of valeurs) {
+          if (valeur === 6) continue;
+          for (const trajet of trajetsAvancer(etat, pion, valeur)) {
+            if (trajet.captures.length === 0) continue;
+            const destination = trajet.chemin[trajet.chemin.length - 1];
+            coups.push({ type: 'AVANCER', pionId: pion.id, des: [valeur], destination, captures: trajet.captures });
+          }
         }
         return coups;
       }
