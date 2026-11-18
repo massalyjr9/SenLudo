@@ -40,7 +40,7 @@ L'app et le serveur dépendent du moteur par `"ludo-senegal-moteur": "file:../mo
 - **Prisonnier** : pion capturé, retenu dans la base de celui qui l'a capturé. Il faut un 6 pour le libérer.
 - **Blocage** : au moins deux pions de la même couleur sur une même case.
 - **Écraser** : capturer tous les pions d'un blocage (un 6 par pion du blocage).
-- **Intrus** : pion entré dans la maison d'un adversaire pour y capturer un pion.
+- **Intrus** : pion entré dans la maison d'un adversaire, pour y capturer un pion ou l'y attendre.
 - **Série de dés** : chaque 6 donne une relance ; les valeurs s'accumulent (`etat.des`) puis se jouent une par une. Six 6 d'affilée font perdre le tour (`MAX_SIX`).
 
 ## 5. Règles du jeu (référence)
@@ -48,10 +48,10 @@ L'app et le serveur dépendent du moteur par `"ludo-senegal-moteur": "file:../mo
 Le règlement complet est dans `moteur/REGLES.md`. Tous les choix par défaut ont été **validés par Idrissa** :
 
 - il faut le nombre exact pour arriver au centre ;
-- on n'entre dans la maison d'un adversaire que pour y capturer un pion ;
+- on peut entrer dans la maison d'un adversaire encore en course, pour y capturer un pion ou même vide pour l'y attendre (pas dans celle d'une couleur absente ou qui a fini) ;
 - un blocage ne gêne que les adversaires : ses propres pions peuvent le traverser ou s'y ajouter ;
 - on est obligé de jouer si un coup est possible, les valeurs qui ne peuvent plus servir sont perdues ;
-- le propriétaire d'une maison peut capturer l'intrus qui s'y trouve, un intrus qui recule sur un pion adverse le capture ;
+- l'intrus avance dans la maison adverse avec une valeur de 1 à 5 seulement pour capturer (sinon l'obligation de jouer le repousserait au fond et la partie pourrait ne plus finir), sans jamais y arriver au centre (omé) ; chaque 6 le fait reculer d'une case ; le propriétaire d'une maison peut capturer l'intrus qui s'y trouve, un intrus qui avance ou recule sur un pion adverse le capture ;
 - une capture faite avec une valeur autre que 6, ou un pion arrivé au centre (omé), donne une relance, prise après les valeurs restantes du tour ;
 - on ne peut pas sortir de sa base si un blocage adverse occupe sa case de départ ;
 - un joueur sans pion en jeu (aucun sur la piste ni dans une maison) ne relance pas pendant son tour, mais chaque tour raté faute de 6 augmente sa chance de faire 6 au premier lancer du tour suivant : 1/6, puis 44 %, 72 %, et 6 garanti après 3 tours ratés d'affilée (`TOURS_SANS_SIX_MAX`, compteur `etat.toursSansSix` par joueur, remis à zéro par un 6). Le dé est tiré par `tirerDe` (moteur), utilisé par l'application et le serveur. Ajouté parce que des joueurs trouvaient trop long d'attendre un 6 pour sortir ; remplace les 1 à 5 relances secrètes pendant le tour, retirées.
@@ -133,7 +133,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 - `ControleurPartie` (classe abstraite) : état affiché, file d'animations (dé, déplacement case par case), messages, sons, vibrations, coup automatique.
 - `PartieLocaleService` : tout se passe sur le téléphone ; fait jouer les bots, sauvegarde la partie dans `localStorage` (`ludo-senegal.partie-locale`) pour la reprendre.
 - `PartieEnLigneService` : envoie les actions au serveur et anime les mises à jour reçues ; reprend la session après coupure grâce à un jeton (`ludo-senegal.session-en-ligne`).
-- `PlateauComponent` : plateau SVG, pions jouables mis en avant, destinations possibles, liste de choix quand plusieurs coups partent du même pion. Un pion avec un seul coup se joue d'un tap.
+- `PlateauComponent` : plateau SVG, pions jouables mis en avant. Un pion avec un seul coup se joue d'un tap. S'il en a plusieurs (6 puis 3, rentrer ou refaire un tour), ses cases d'arrivée s'allument avec la valeur du dé dans une pastille, en rouge si une capture est possible : le joueur touche la case voulue. Ces cases ignorent les touches pendant 0,3 s (contre le double tap trop rapide). Pas d'annulation : un pion choisi reste choisi, on peut seulement toucher un autre pion jouable. La consigne devient alors « touche la case où aller ». La liste « Que veux-tu faire ? » ne sert plus qu'en secours, si deux coups menaient à la même case (jamais vu en 4 640 choix simulés).
 
 ### Interface
 - Thème clair, sombre ou celui du système (`ThemeService`, clé `ludo-senegal.theme`), barres système adaptées sur mobile.
@@ -165,8 +165,8 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 
 | Partie | Commande | Contenu |
 |---|---|---|
-| `moteur` | `npm test`, `npm run typecheck` | 153 tests : règles (dont coup automatique et chance de 6 accrue sans pion en jeu), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
-| `app` | `npm test` | 16 tests : géométrie du plateau, libellés des choix, configuration de l'accueil, liens d'invitation |
+| `moteur` | `npm test`, `npm run typecheck` | 159 tests : règles (dont coup automatique et chance de 6 accrue sans pion en jeu), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
+| `app` | `npm test` | 19 tests : géométrie du plateau, cases d'arrivée proposées, libellés des choix, configuration de l'accueil, liens d'invitation |
 | `serveur` | `npm test` | 49 tests : limiteur, logique des salons, revanche, phrases rapides, file d’attente, chat vocal, relais TURN, intégration Socket.IO avec de vrais clients |
 
 ## 11. Historique des étapes
@@ -186,6 +186,8 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 13. Essais en plus (1 à 5, secrets) pour sortir sans pion en jeu ; délais de 25 s et 30 s ; lien d'invitation WhatsApp, revanche, phrases rapides, vitesse et lancer automatique.
 14. Les relances secrètes sans pion en jeu sont remplacées par une chance de 6 qui monte d'un tour raté à l'autre, 6 garanti après 3 tours ratés.
 15. Retrait du réglage « lancer du dé automatique » (boutons « Je touche le dé » / « Automatique ») : le joueur touche toujours le dé.
+16. Choix du coup directement sur le plateau (cases d'arrivée chiffrées) au lieu de la liste qui cachait le bas du plateau et faisait jouer de travers en allant vite.
+17. Plus d'annulation une fois un pion choisi. On peut entrer dans la maison vide d'un adversaire en course pour l'y attendre (le bot l'évite : `POIDS_BOT.attenteMaisonAdverse`). L'intrus avance dans cette maison avec les valeurs de 1 à 5 seulement pour capturer, sans omé ; le 6 le fait reculer. Une version où il avançait librement bloquait les parties au hasard (tous les pions garés au fond des maisons voisines).
 
 ## 12. Prochaines étapes
 
