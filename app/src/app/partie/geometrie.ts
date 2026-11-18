@@ -1,4 +1,4 @@
-import { COULEURS, Couleur, EtatPartie, Pion, Position, cleCase } from 'ludo-senegal-moteur';
+import { COULEURS, Coup, Couleur, EtatPartie, Pion, Position, cleCase, cleePosition } from 'ludo-senegal-moteur';
 
 /** Plateau de 15 x 15 cases. Les coordonnées sont en unités de case, (0, 0) en haut à gauche. */
 export const TAILLE_PLATEAU = 15;
@@ -172,6 +172,35 @@ export function pointDestination(position: Position, couleurPion: Couleur): Poin
     return { x: coin.x + 3, y: coin.y + 3 };
   }
   return pointDeCase(position);
+}
+
+/** Case d'arrivée proposée au joueur pour le pion qu'il a touché. */
+export interface Destination {
+  cle: string;
+  point: Point;
+  /** Coups qui mènent à cette case : un seul dans presque tous les cas. */
+  coups: Coup[];
+  /** Dés utilisés, affichés dans la case (« 6 », « 6+6 »). */
+  valeur: string;
+  capture: boolean;
+}
+
+/** Regroupe les coups d'un pion par case d'arrivée, pour les montrer sur le plateau. */
+export function destinationsDuPion(coups: Coup[], couleurPion: Couleur): Destination[] {
+  const parCle = new Map<string, Destination>();
+  for (const coup of coups) {
+    const point = pointDestination(coup.destination, couleurPion);
+    if (!point) continue;
+    const cle = cleePosition(coup.destination);
+    const existante = parCle.get(cle);
+    if (existante) {
+      existante.coups.push(coup);
+      existante.capture ||= coup.captures.length > 0;
+    } else {
+      parCle.set(cle, { cle, point, coups: [coup], valeur: coup.des.join('+'), capture: coup.captures.length > 0 });
+    }
+  }
+  return [...parCle.values()];
 }
 
 /** Rotation (en degrés) qui place la base d'une couleur en bas à gauche de l'écran. */

@@ -51,8 +51,30 @@
   stroke-width: 0.09;
   animation: pulsation 0.8s ease-in-out infinite alternate;
 }
-.destination-point { fill: var(--ludo-surbrillance); }
 .destination-zone { fill: transparent; }
+.destination-pastille,
+.destination-valeur { pointer-events: none; }
+.destination-pastille {
+  fill: var(--ludo-surbrillance);
+  stroke: #fff;
+  stroke-width: 0.05;
+}
+.destination-valeur {
+  fill: #1d1a16;
+  font-family: var(--ludo-police);
+  font-size: 0.34px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+
+  &.longue { font-size: 0.24px; }
+}
+// Une capture est possible sur cette case : halo et pastille rouges.
+.destination.capture {
+  .destination-halo { fill: var(--ludo-rouge); stroke: var(--ludo-rouge); }
+  .destination-pastille { fill: var(--ludo-rouge); }
+  .destination-valeur { fill: #fff; }
+}
 
 .pion { transition: transform 130ms ease-out; }
 .pion-zone { fill: transparent; }
@@ -123,15 +145,6 @@
 }
 
 .choix-bouton { font-size: 18px; min-height: 52px; }
-
-.choix-annuler {
-  min-height: 40px;
-  border: none;
-  background: transparent;
-  color: var(--ludo-texte-doux);
-  font-family: var(--ludo-police);
-  font-size: 16px;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .pion { transition: none; }

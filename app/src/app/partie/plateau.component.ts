@@ -4,25 +4,22 @@ import {
   CASES_PISTE,
   COIN_BASE,
   COULOIRS,
+  Destination,
   Point,
   TRIANGLES,
+  destinationsDuPion,
   emplacementsBase,
   placerPions,
-  pointDestination,
 } from './geometrie';
 import { libelleCoup } from './libelles';
-
-interface Destination {
-  cle: string;
-  point: Point;
-  coups: Coup[];
-  valeur: string;
-}
 
 interface Choix {
   coup: Coup;
   libelle: string;
 }
+
+/** Les cases d'arrivée ignorent les touches juste après leur apparition : un double tap trop rapide ne joue rien. */
+const DELAI_PROTECTION = 300;
 
 const CASES_DEPART: Record<number, Couleur> = { 0: 'ROUGE', 13: 'VERT', 26: 'JAUNE', 39: 'BLEU' };
 
@@ -54,6 +51,9 @@ export class PlateauComponent {
   }));
 
   readonly pionSelectionne = signal<string | null>(null);
+  /** Secours : liste ouverte quand plusieurs coups mènent à la même case. */
+  private readonly listeOuverte = signal<Coup[] | null>(null);
+  private selectionLe = 0;
 
   readonly places = computed(() => placerPions(this.etat(), this.surcharges()));
 
@@ -83,31 +83,23 @@ export class PlateauComponent {
     const id = this.pionSelectionne();
     const couleur = this.couleurSelection();
     if (!id || !couleur) return [];
-    const parCle = new Map<string, Destination>();
-    for (const coup of this.coupsParPion().get(id) ?? []) {
-      const point = pointDestination(coup.destination, couleur);
-      if (!point) continue;
-      const cle = cleePosition(coup.destination);
-      const existante = parCle.get(cle);
-      if (existante) existante.coups.push(coup);
-      else parCle.set(cle, { cle, point, coups: [coup], valeur: coup.des.join('+') });
-    }
-    return [...parCle.values()];
+    return destinationsDuPion(this.coupsParPion().get(id) ?? [], couleur);
   });
 
   readonly choix = computed((): Choix[] => {
     const id = this.pionSelectionne();
     const couleur = this.couleurSelection();
-    if (!id || !couleur) return [];
+    const liste = this.listeOuverte();
+    if (!id || !couleur || !liste) return [];
     const coups = this.coupsParPion().get(id) ?? [];
-    return coups.map((coup) => ({ coup, libelle: libelleCoup(coup, couleur, coups) }));
+    return liste.map((coup) => ({ coup, libelle: libelleCoup(coup, couleur, coups) }));
   });
 
   constructor() {
     // Nouvelle liste de coups (nouveau lancer, autre joueur) : on oublie la sélection.
     effect(() => {
       this.coups();
-      this.pionSelectionne.set(null);
+      this.deselectionner();
     });
   }
 
@@ -115,26 +107,33 @@ export class PlateauComponent {
     return this.coupsParPion().has(pionId);
   }
 
+  /** Pas d'annulation : une fois un pion choisi, il reste choisi. On peut seulement passer à un autre pion jouable. */
   toucherPion(pionId: string) {
     const coups = this.coupsParPion().get(pionId);
-    if (!coups) {
-      this.pionSelectionne.set(null);
-      return;
-    }
+    if (!coups || this.pionSelectionne() === pionId) return;
     if (coups.length === 1) {
       this.choisir(coups[0]);
       return;
     }
-    this.pionSelectionne.set(this.pionSelectionne() === pionId ? null : pionId);
+    // Plusieurs coups : les cases d'arrivée s'allument, le joueur touche celle qu'il veut.
+    this.listeOuverte.set(null);
+    this.pionSelectionne.set(pionId);
+    this.selectionLe = Date.now();
   }
 
   toucherDestination(destination: Destination) {
-    // Plusieurs coups mènent à la même case : le choix se fait dans la liste.
+    if (Date.now() - this.selectionLe < DELAI_PROTECTION) return;
     if (destination.coups.length === 1) this.choisir(destination.coups[0]);
+    else this.listeOuverte.set(destination.coups);
+  }
+
+  private deselectionner() {
+    this.pionSelectionne.set(null);
+    this.listeOuverte.set(null);
   }
 
   choisir(coup: Coup) {
-    this.pionSelectionne.set(null);
+    this.deselectionner();
     this.coupChoisi.emit(coup);
   }
 

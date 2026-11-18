@@ -58,15 +58,6 @@
       <circle [attr.class]="'blocage c-' + b.pion.couleur" [attr.cx]="b.point.x" [attr.cy]="b.point.y" r="0.47" />
     }
 
-    <!-- Destinations possibles du pion choisi -->
-    @for (d of destinations(); track d.cle) {
-      <g class="destination" (click)="toucherDestination(d)">
-        <circle class="destination-halo" [attr.cx]="d.point.x" [attr.cy]="d.point.y" r="0.44" />
-        <circle class="destination-point" [attr.cx]="d.point.x" [attr.cy]="d.point.y" r="0.14" />
-        <circle class="destination-zone" [attr.cx]="d.point.x" [attr.cy]="d.point.y" r="0.62" />
-      </g>
-    }
-
     <!-- Pions -->
     @for (p of places(); track p.pion.id) {
       <g
@@ -86,6 +77,19 @@
         </g>
       </g>
     }
+
+    <!-- Cases d'arrivée du pion choisi, par-dessus les pions pour rester visibles et faciles à toucher -->
+    @for (d of destinations(); track d.cle) {
+      <g class="destination" [class.capture]="d.capture" (click)="toucherDestination(d)">
+        <circle class="destination-zone" [attr.cx]="d.point.x" [attr.cy]="d.point.y" r="0.62" />
+        <circle class="destination-halo" [attr.cx]="d.point.x" [attr.cy]="d.point.y" r="0.46" />
+        <!-- Pastille dans le coin, pour laisser voir le pion qui occupe la case -->
+        <g [attr.transform]="'translate(' + d.point.x + ' ' + d.point.y + ') rotate(' + -rotation() + ') translate(0.3 -0.3)'">
+          <circle class="destination-pastille" r="0.26" />
+          <text class="destination-valeur" [class.longue]="d.valeur.length > 1" dy="0.02">{{ d.valeur }}</text>
+        </g>
+      </g>
+    }
   </g>
 </svg>
 
@@ -95,6 +99,5 @@
     @for (c of choix(); track $index) {
       <button type="button" class="bouton-jeu large choix-bouton" (click)="choisir(c.coup)">{{ c.libelle }}</button>
     }
-    <button type="button" class="choix-annuler" (click)="pionSelectionne.set(null)">Annuler</button>
   </div>
 }

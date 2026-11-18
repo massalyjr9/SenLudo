@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { ActionSheetController, AlertController, IonContent, IonIcon, IonSpinner, NavController, ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowBack, bookOutline, chatbubbleEllipsesOutline, exitOutline, home, mic, micOff, refresh, repeat, trophy } from 'ionicons/icons';
@@ -33,6 +33,8 @@ export class PartiePage {
   readonly voix = inject(VoixService);
   /** Avance quatre fois par seconde pour le compte à rebours. */
   private readonly horloge = signal(Date.now());
+
+  private readonly plateau = viewChild(PlateauComponent);
 
   readonly partie = computed((): ControleurPartie => (this.mode() === 'en-ligne' ? this.enLigne : this.locale));
   readonly estEnLigne = computed(() => this.mode() === 'en-ligne');
@@ -78,6 +80,8 @@ export class PartiePage {
     if (partie.animationEnCours()) return '…';
     const qui = partie.couleursLocales().length > 1 ? `${partie.nomDe(couleur)}, ` : '';
     if (etat.phase === 'LANCER') return etat.des.length > 0 ? `${qui}un 6 ! Relance` : `${qui}lance le dé`;
+    // Pion choisi : ses cases d'arrivée sont allumées sur le plateau.
+    if (this.plateau()?.pionSelectionne()) return `${qui}touche la case où aller`;
     return `${qui}touche un pion`;
   });
 

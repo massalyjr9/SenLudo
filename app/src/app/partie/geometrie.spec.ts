@@ -1,5 +1,5 @@
-import { COULEURS, caseDepart, creerPartie, entreeMaison } from 'ludo-senegal-moteur';
-import { CASES_PISTE, COIN_BASE, COULOIRS, coinEcran, placerPions, pointDeCase, rotationPour } from './geometrie';
+import { COULEURS, Coup, caseDepart, coupsPossibles, creerPartie, entreeMaison } from 'ludo-senegal-moteur';
+import { CASES_PISTE, COIN_BASE, COULOIRS, coinEcran, destinationsDuPion, placerPions, pointDeCase, rotationPour } from './geometrie';
 
 const estDansBase = (x: number, y: number) =>
   COULEURS.some((c) => x >= COIN_BASE[c].x && x < COIN_BASE[c].x + 6 && y >= COIN_BASE[c].y && y < COIN_BASE[c].y + 6);
@@ -66,5 +66,38 @@ describe('Géométrie du plateau', () => {
 
   it('sans rotation, chaque base reste dans son coin', () => {
     expect(COULEURS.map((c) => coinEcran(c, 0))).toEqual(['HAUT_GAUCHE', 'HAUT_DROITE', 'BAS_DROITE', 'BAS_GAUCHE']);
+  });
+});
+
+/** Coups du pion ROUGE-0 placé sur la piste, avec les dés donnés. */
+function coupsDuPion(caseRouge: number, des: number[], autres: Record<string, Coup['destination']> = {}): Coup[] {
+  const etat = creerPartie(['ROUGE', 'VERT']);
+  const pions: Record<string, Coup['destination']> = { 'ROUGE-0': { type: 'PISTE', case: caseRouge }, ...autres };
+  return coupsPossibles({
+    ...etat,
+    phase: 'JOUER',
+    des,
+    pions: etat.pions.map((p) => (pions[p.id] ? { ...p, position: pions[p.id] } : p)),
+  }).filter((c) => c.pionId === 'ROUGE-0');
+}
+
+describe('Cases d’arrivée proposées', () => {
+  it('avec 6 et 3, chaque dé a sa propre case, marquée de sa valeur', () => {
+    const destinations = destinationsDuPion(coupsDuPion(5, [6, 3]), 'ROUGE');
+    expect(destinations.map((d) => d.valeur).sort()).toEqual(['3', '6']);
+    expect(destinations.every((d) => d.coups.length === 1)).toBe(true);
+    expect(destinations.map((d) => d.point)).toEqual(expect.arrayContaining([pointDeCase({ type: 'PISTE', case: 11 }), pointDeCase({ type: 'PISTE', case: 8 })]));
+  });
+
+  it('signale la case où une capture est possible', () => {
+    const destinations = destinationsDuPion(coupsDuPion(5, [6, 3], { 'VERT-0': { type: 'PISTE', case: 8 } }), 'ROUGE');
+    expect(destinations.find((d) => d.valeur === '3')?.capture).toBe(true);
+    expect(destinations.find((d) => d.valeur === '6')?.capture).toBe(false);
+  });
+
+  it('sépare « Rentrer à la maison » et « Refaire un tour » sur deux cases', () => {
+    const destinations = destinationsDuPion(coupsDuPion(48, [4]), 'ROUGE');
+    expect(destinations).toHaveLength(2);
+    expect(destinations.every((d) => d.coups.length === 1)).toBe(true);
   });
 });
