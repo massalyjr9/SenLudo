@@ -432,6 +432,26 @@ describe('Arrivée devant la maison', () => {
     expect(avancer.destination).toEqual(piste(13));
   });
 
+  it('depuis la 3e case, l’intrus a besoin de trois 6 pour sortir, une case par 6', () => {
+    let etat = position({ pions: { 'ROUGE-0': maison('VERT', 3), 'ROUGE-1': arrive(), 'ROUGE-2': arrive(), 'ROUGE-3': arrive() }, des: [6, 6, 6, 2] });
+    for (const attendue of [maison('VERT', 2), maison('VERT', 1), piste(11)]) {
+      const reculs = coupsPossibles(etat).filter((c) => c.type === 'RECULER');
+      expect(reculs.map((c) => c.destination)).toEqual([attendue]);
+      etat = jouer(etat, reculs[0]);
+    }
+    expect(positionDe(etat, 'ROUGE-0')).toEqual(piste(11));
+  });
+
+  it('deux intrus sur une même case ne forment pas de blocage', () => {
+    const pions = { 'ROUGE-0': maison('VERT', 2), 'ROUGE-1': maison('VERT', 2), 'VERT-0': piste(10) };
+    // Le propriétaire de la maison peut s’y arrêter et les capture tous les deux, ou les dépasser.
+    const etat = position({ pions, actif: 'VERT', des: [3] });
+    const capture = trouver(coupsPossibles(etat), (c) => c.destination.type === 'MAISON');
+    expect(capture.captures.sort()).toEqual(['ROUGE-0', 'ROUGE-1']);
+    const depasse = position({ pions, actif: 'VERT', des: [4] });
+    expect(coupsPossibles(depasse).map((c) => c.destination)).toContainEqual(maison('VERT', 3));
+  });
+
   it('un intrus qui recule sur un pion adverse le capture', () => {
     const etat = position({ pions: { 'ROUGE-0': maison('VERT', 2), 'VERT-1': maison('VERT', 1) }, des: [6, 1] });
     const recul = trouver(coupsPossibles(etat), (c) => c.type === 'RECULER');

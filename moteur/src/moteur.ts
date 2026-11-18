@@ -71,6 +71,14 @@ function estIntrus(pion: Pion): boolean {
   return pion.position.type === 'MAISON' && pion.position.couleur !== pion.couleur;
 }
 
+/**
+ * Vrai si les adversaires posés sur cette case forment un blocage contre `couleur`.
+ * Des intrus dans la maison d'un autre ne forment jamais de blocage : on les capture tous en tombant dessus.
+ */
+function estBloque(etat: EtatPartie, position: Position, couleur: Couleur): boolean {
+  return adversairesSur(etat, position, couleur).filter((p) => !estIntrus(p)).length >= 2;
+}
+
 function compter(valeurs: number[], valeur: number): number {
   return valeurs.filter((v) => v === valeur).length;
 }
@@ -205,8 +213,8 @@ function trajetsAvancer(etat: EtatPartie, pion: Pion, valeur: number): Trajet[] 
         if (restant === 1) trajets.push({ chemin: nouveauChemin, captures: [] });
         continue;
       }
+      if (estBloque(etat, suivante, pion.couleur)) continue;
       const adversaires = adversairesSur(etat, suivante, pion.couleur);
-      if (adversaires.length >= 2) continue;
       if (restant === 1) {
         // Maison vide d'une couleur absente ou qui a fini : y entrer enfermerait le pion pour rien.
         const maisonAdverse = suivante.type === 'MAISON' && suivante.couleur !== pion.couleur;
@@ -235,7 +243,7 @@ function coupsDuPion(etat: EtatPartie, pion: Pion): Coup[] {
       if (nombreDeSix === 0) return coups;
       const destination: Position = { type: 'PISTE', case: caseDepart(pion.couleur) };
       const adversaires = adversairesSur(etat, destination, pion.couleur);
-      if (adversaires.length < 2) {
+      if (!estBloque(etat, destination, pion.couleur)) {
         coups.push({ type: 'SORTIR', pionId: pion.id, des: [6], destination, captures: adversaires.map((p) => p.id) });
       }
       return coups;
@@ -255,7 +263,7 @@ function coupsDuPion(etat: EtatPartie, pion: Pion): Coup[] {
         if (nombreDeSix > 0) {
           const destination = casePrecedenteIntrus(position);
           const adversaires = adversairesSur(etat, destination, pion.couleur);
-          if (adversaires.length < 2) {
+          if (!estBloque(etat, destination, pion.couleur)) {
             coups.push({ type: 'RECULER', pionId: pion.id, des: [6], destination, captures: adversaires.map((p) => p.id) });
           }
         }
@@ -273,7 +281,7 @@ function coupsDuPion(etat: EtatPartie, pion: Pion): Coup[] {
       if (position.pas === LONGUEUR_MAISON && nombreDeSix > 0) {
         const destination: Position = { type: 'PISTE', case: entreeMaison(pion.couleur) };
         const adversaires = adversairesSur(etat, destination, pion.couleur);
-        if (adversaires.length < 2) {
+        if (!estBloque(etat, destination, pion.couleur)) {
           coups.push({ type: 'RECULER', pionId: pion.id, des: [6], destination, captures: adversaires.map((p) => p.id) });
         }
       }
@@ -296,8 +304,9 @@ function coupsDuPion(etat: EtatPartie, pion: Pion): Coup[] {
   }
 
   for (const suivante of casesSuivantes(position, pion.couleur)) {
+    if (!estBloque(etat, suivante, pion.couleur)) continue;
     const blocage = adversairesSur(etat, suivante, pion.couleur);
-    if (blocage.length >= 2 && nombreDeSix >= blocage.length) {
+    if (nombreDeSix >= blocage.length) {
       coups.push({
         type: 'ECRASER',
         pionId: pion.id,

@@ -67,6 +67,9 @@ export class PlateauComponent {
     const vus = new Set<string>();
     return this.places().filter((p) => {
       if (p.pile < 2) return false;
+      // Des intrus dans la maison d'un autre ne forment pas de blocage.
+      const position = p.pion.position;
+      if (position.type === 'MAISON' && position.couleur !== p.pion.couleur) return false;
       const cle = cleePosition(p.pion.position);
       if (vus.has(cle)) return false;
       vus.add(cle);

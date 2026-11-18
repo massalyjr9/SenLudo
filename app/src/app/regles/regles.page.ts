@@ -94,6 +94,7 @@ export class ReglesPage {
         'Deux pions ou plus de ta couleur sur une case forment un blocage.',
         'Un adversaire ne peut ni s’y arrêter ni le dépasser.',
         'Juste derrière, on l’écrase avec autant de 6 que de pions : tous deviennent prisonniers.',
+        'Des intrus dans la maison d’un adversaire ne forment jamais de blocage.',
       ],
     },
     {

@@ -29,7 +29,7 @@
 
 ## Blocage
 
-13. Deux pions ou plus de la même couleur sur une même case forment un blocage.
+13. Deux pions ou plus de la même couleur sur une même case forment un blocage. Exception : des intrus dans la maison d'un adversaire ne forment jamais de blocage ; on les capture tous en tombant sur leur case.
 14. Un adversaire ne peut ni s'arrêter sur un blocage ni le dépasser. Il ne peut pas non plus sortir de sa base si un blocage adverse occupe sa case de départ.
 15. Un blocage ne gêne pas les pions de sa propre couleur : ils peuvent le traverser ou s'y ajouter.
 16. Un pion placé à 1 case derrière un blocage peut l'écraser en utilisant autant de 6 que le blocage compte de pions (deux 6 pour 2 pions, trois pour 3, quatre pour 4). Tous les pions du blocage deviennent prisonniers.
