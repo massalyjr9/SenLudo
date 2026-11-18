@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { IonContent, IonIcon, IonInput, IonSpinner, IonToggle, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { COULEURS } from 'ludo-senegal-moteur';
+import { COULEURS, LONGUEUR_NOM_MAX } from 'ludo-senegal-moteur';
 import { add, arrowBack, copyOutline, enterOutline, logoWhatsapp, people, play, refresh, shareSocialOutline, star } from 'ionicons/icons';
 import { environment } from '../../environments/environment';
 import { NOMS_COULEURS } from '../partie/libelles';
@@ -25,6 +25,7 @@ export class EnLignePage {
   private readonly statistiques = inject(StatistiquesService);
 
   readonly noms = NOMS_COULEURS;
+  readonly longueurNomMax = LONGUEUR_NOM_MAX;
   readonly nom = signal(lireNom());
   readonly code = signal('');
   readonly nombreJoueurs = signal(2);
@@ -186,7 +187,8 @@ export class EnLignePage {
 
 function lireNom(): string {
   try {
-    return localStorage.getItem(CLE_NOM) ?? '';
+    // Un nom enregistré avant la limite de longueur est raccourci.
+    return (localStorage.getItem(CLE_NOM) ?? '').slice(0, LONGUEUR_NOM_MAX);
   } catch {
     return '';
   }

@@ -235,7 +235,7 @@ describe('Salon', () => {
     expect(nettoyerNom('  Awa   Ndiaye ')).toBe('Awa Ndiaye');
     expect(nettoyerNom('A')).toBeNull();
     expect(nettoyerNom(42)).toBeNull();
-    expect(nettoyerNom('x'.repeat(40))).toHaveLength(16);
+    expect(nettoyerNom('x'.repeat(40))).toHaveLength(10);
   });
 });
 
@@ -275,7 +275,7 @@ describe('Revanche', () => {
     expect(salon.etat!.phase).toBe('TERMINEE');
     salon.demanderRevanche('VERT');
     expect(salon.etat!.phase).toBe('LANCER');
-    expect(salon.participant('JAUNE')).toMatchObject({ bot: true, nom: 'Bot jaune', connecte: true, disqualifie: false });
+    expect(salon.participant('JAUNE')).toMatchObject({ bot: true, nom: 'Ordi 1', connecte: true, disqualifie: false });
     expect(salon.participant('VERT')!.chancesPerdues).toBe(0);
     // Le joueur parti ne peut pas reprendre la place devenue un bot.
     expect(salon.reprendre(participants[2].jeton)).toBeNull();

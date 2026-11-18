@@ -11,6 +11,7 @@ import {
   joueurActif,
   joueursEnCourse,
   lancerDe,
+  nomOrdi,
   terminerPartie,
   tirerDe,
 } from 'ludo-senegal-moteur';
@@ -58,11 +59,12 @@ export class PartieLocaleService extends ControleurPartie {
   demarrer(places: Record<Couleur, Place>, niveau: NiveauBot) {
     this.niveau = niveau;
     const couleurs = COULEURS.filter((c) => places[c] !== 'ABSENT');
+    let ordis = 0;
     const joueurs = couleurs.map((couleur): JoueurPartie => {
       const bot = places[couleur] === 'BOT';
       return {
         couleur,
-        nom: bot ? `Ordi ${NOMS_COULEURS[couleur].toLowerCase()}` : NOMS_COULEURS[couleur],
+        nom: bot ? nomOrdi(++ordis) : NOMS_COULEURS[couleur],
         type: bot ? 'BOT' : 'HUMAIN',
         connecte: true,
       };

@@ -83,7 +83,7 @@
           label="Ton nom"
           labelPlacement="stacked"
           fill="outline"
-          [maxlength]="16"
+          [maxlength]="longueurNomMax"
           [value]="nom()"
           (ionInput)="nom.set($event.detail.value ?? '')"
         />

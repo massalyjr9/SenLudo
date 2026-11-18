@@ -8,6 +8,14 @@ import type { Coup, Couleur, EtatPartie } from './types.js';
 /** Tours qu'un joueur peut laisser jouer par le serveur avant d'être disqualifié. */
 export const CHANCES_MAX = 4;
 
+/** Longueur maximale d'un nom de joueur : au-delà, il déborde sur le dé de sa carte. */
+export const LONGUEUR_NOM_MAX = 10;
+
+/** Nom d'un joueur joué par l'ordinateur : « Ordi 1 », « Ordi 2 », « Ordi 3 ». */
+export function nomOrdi(numero: number): string {
+  return `Ordi ${numero}`;
+}
+
 export interface JoueurSalon {
   couleur: Couleur;
   nom: string;

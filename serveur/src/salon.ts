@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import {
   ActionPartie,
   CHANCES_MAX,
+  LONGUEUR_NOM_MAX,
   COULEURS,
   Couleur,
   EtatPartie,
   InfoSalon,
   MajPartie,
   choisirCoupBot,
+  nomOrdi,
   cleCoup,
   coupsPossibles,
   creerPartie,
@@ -26,7 +28,7 @@ export const PLACES_PAR_NOMBRE: Readonly<Record<number, Couleur[]>> = {
   4: [...COULEURS],
 };
 
-export const LONGUEUR_NOM_MAX = 16;
+export { LONGUEUR_NOM_MAX };
 
 export interface Participant {
   couleur: Couleur;
@@ -198,13 +200,18 @@ export class Salon {
     if (presents.length === 0 || !presents.every((p) => p.revanche)) return;
     for (const participant of this.participants) {
       if (!participant.bot && !presents.includes(participant)) {
-        Object.assign(participant, { nom: `Bot ${participant.couleur.toLowerCase()}`, jeton: randomUUID(), bot: true, voix: false });
+        Object.assign(participant, { nom: this.nomNouvelOrdi(), jeton: randomUUID(), bot: true, voix: false });
       }
       Object.assign(participant, { connecte: true, chancesPerdues: 0, disqualifie: false, revanche: false });
     }
     this.etat = creerPartie(this.places.filter((c) => this.participant(c)));
     this.derniereAction = null;
     this.remplaceCeTour = false;
+  }
+
+  /** Les ordis sont numérotés dans l'ordre où ils prennent une place : Ordi 1, Ordi 2, Ordi 3. */
+  private nomNouvelOrdi(): string {
+    return nomOrdi(this.participants.filter((p) => p.bot).length + 1);
   }
 
   /** Les phrases rapides sont réservées aux joueurs humains encore dans le salon. */
@@ -219,7 +226,7 @@ export class Salon {
     if (completerAvecBots) {
       for (const couleur of this.places) {
         if (!this.participant(couleur)) {
-          this.participants.push({ couleur, nom: `Bot ${couleur.toLowerCase()}`, jeton: randomUUID(), bot: true, connecte: true, chancesPerdues: 0, disqualifie: false, voix: false, revanche: false });
+          this.participants.push({ couleur, nom: this.nomNouvelOrdi(), jeton: randomUUID(), bot: true, connecte: true, chancesPerdues: 0, disqualifie: false, voix: false, revanche: false });
         }
       }
     }
