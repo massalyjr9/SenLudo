@@ -15,7 +15,11 @@ export interface Pion {
 
 export type Phase = 'LANCER' | 'JOUER' | 'TERMINEE';
 
-export type TypeCoup = 'SORTIR' | 'LIBERER' | 'AVANCER' | 'RECULER' | 'ECRASER';
+/**
+ * PASSER : renoncer aux valeurs restantes. Proposé seulement quand le seul coup possible
+ * est d'entrer sans capturer dans la maison d'un adversaire (voir `coupsPossibles`).
+ */
+export type TypeCoup = 'SORTIR' | 'LIBERER' | 'AVANCER' | 'RECULER' | 'ECRASER' | 'PASSER';
 
 export interface Coup {
   type: TypeCoup;

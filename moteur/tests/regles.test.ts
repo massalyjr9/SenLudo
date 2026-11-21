@@ -383,6 +383,34 @@ describe('Arrivée devant la maison', () => {
     expect(positionDe(jouer(etat, entrer), 'ROUGE-0')).toEqual(maison('VERT', 2));
   });
 
+  it('entrer chez l’adversaire sans capturer n’est pas obligatoire : on peut renoncer à la valeur', () => {
+    // Blocage vert juste après l'entrée de la maison verte (case 11) : avec 5, la piste est fermée.
+    const etat = position({ pions: { 'ROUGE-0': piste(7), 'VERT-0': piste(12), 'VERT-1': piste(12) }, des: [5] });
+    const coups = coupsPossibles(etat);
+    expect(coups.map((c) => c.type).sort()).toEqual(['AVANCER', 'PASSER']);
+    expect(trouver(coups, (c) => c.type === 'AVANCER').destination).toEqual(maison('VERT', 1));
+    expect(coupAutomatique(etat)).toBeNull();
+
+    const apres = jouer(etat, trouver(coups, (c) => c.type === 'PASSER'));
+    expect(positionDe(apres, 'ROUGE-0')).toEqual(piste(7));
+    expect(joueurActif(apres)).toBe('VERT');
+    expect(apres.evenement).toEqual({ type: 'DES_PERDUS', couleur: 'ROUGE' });
+  });
+
+  it('renoncer garde la relance gagnée plus tôt dans le tour', () => {
+    const etat = { ...position({ pions: { 'ROUGE-0': piste(7), 'VERT-0': piste(12), 'VERT-1': piste(12) }, des: [5] }), relance: true };
+    const apres = jouer(etat, trouver(coupsPossibles(etat), (c) => c.type === 'PASSER'));
+    expect(joueurActif(apres)).toBe('ROUGE');
+    expect(apres.phase).toBe('LANCER');
+  });
+
+  it('on ne peut pas renoncer quand un autre coup est possible ou que l’entrée capture', () => {
+    const autreCoup = position({ pions: { 'ROUGE-0': piste(9) }, des: [4] });
+    expect(coupsPossibles(autreCoup).some((c) => c.type === 'PASSER')).toBe(false);
+    const capture = position({ pions: { 'ROUGE-0': piste(7), 'VERT-0': piste(12), 'VERT-1': piste(12), 'VERT-2': maison('VERT', 1) }, des: [5] });
+    expect(coupsPossibles(capture).some((c) => c.type === 'PASSER')).toBe(false);
+  });
+
   it('on n’entre pas dans la maison vide d’une couleur absente de la partie', () => {
     // Partie ROUGE contre VERT : la maison jaune s'ouvre sur la case 24.
     const etat = position({ pions: { 'ROUGE-0': piste(22) }, des: [4] });

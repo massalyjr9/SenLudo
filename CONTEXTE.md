@@ -50,7 +50,7 @@ Le règlement complet est dans `moteur/REGLES.md`. Tous les choix par défaut on
 - il faut le nombre exact pour arriver au centre ;
 - on peut entrer dans la maison d'un adversaire encore en course, pour y capturer un pion ou même vide pour l'y attendre (pas dans celle d'une couleur absente ou qui a fini) ;
 - un blocage ne gêne que les adversaires : ses propres pions peuvent le traverser ou s'y ajouter ;
-- on est obligé de jouer si un coup est possible, les valeurs qui ne peuvent plus servir sont perdues ;
+- on est obligé de jouer si un coup est possible, les valeurs qui ne peuvent plus servir sont perdues ; seule exception, entrer sans capturer dans une maison adverse n'est jamais obligatoire : si c'est le seul coup, le moteur ajoute un coup `PASSER` (bouton « Passer » dans la barre du haut) qui renonce aux valeurs restantes, et le coup automatique ne s'applique pas ;
 - l'intrus avance dans la maison adverse avec une valeur de 1 à 5 seulement pour capturer (sinon l'obligation de jouer le repousserait au fond et la partie pourrait ne plus finir), sans jamais y arriver au centre (omé) ; chaque 6 le fait reculer d'une case ; le propriétaire d'une maison peut capturer l'intrus qui s'y trouve, un intrus qui avance ou recule sur un pion adverse le capture ;
 - une capture faite avec une valeur autre que 6, ou un pion arrivé au centre (omé), donne une relance, prise après les valeurs restantes du tour ;
 - on ne peut pas sortir de sa base si un blocage adverse occupe sa case de départ ;
@@ -165,7 +165,7 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 
 | Partie | Commande | Contenu |
 |---|---|---|
-| `moteur` | `npm test`, `npm run typecheck` | 159 tests : règles (dont coup automatique et chance de 6 accrue sans pion en jeu), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
+| `moteur` | `npm test`, `npm run typecheck` | 165 tests : règles (dont coup automatique et chance de 6 accrue sans pion en jeu), bot, parties aléatoires et parties entre bots (le bot bat un joueur au hasard dans plus de 70 % des parties) |
 | `app` | `npm test` | 19 tests : géométrie du plateau, cases d'arrivée proposées, libellés des choix, configuration de l'accueil, liens d'invitation |
 | `serveur` | `npm test` | 49 tests : limiteur, logique des salons, revanche, phrases rapides, file d’attente, chat vocal, relais TURN, intégration Socket.IO avec de vrais clients |
 
@@ -188,6 +188,8 @@ En ligne, le bot qui remplace un joueur joue au niveau DIFFICILE (valeur par dé
 15. Retrait du réglage « lancer du dé automatique » (boutons « Je touche le dé » / « Automatique ») : le joueur touche toujours le dé.
 16. Choix du coup directement sur le plateau (cases d'arrivée chiffrées) au lieu de la liste qui cachait le bas du plateau et faisait jouer de travers en allant vite.
 17. Plus d'annulation une fois un pion choisi. On peut entrer dans la maison vide d'un adversaire en course pour l'y attendre (le bot l'évite : `POIDS_BOT.attenteMaisonAdverse`). L'intrus avance dans cette maison avec les valeurs de 1 à 5 seulement pour capturer, sans omé ; le 6 le fait reculer. Une version où il avançait librement bloquait les parties au hasard (tous les pions garés au fond des maisons voisines).
+
+18. Entrer sans capturer dans une maison adverse devient facultatif quand c'est le seul coup (coup `PASSER`, bouton « Passer ») : un pion bloqué par un blocage juste après l'entrée d'une maison n'y est plus poussé de force. Le bot préfère passer.
 
 ## 12. Prochaines étapes
 

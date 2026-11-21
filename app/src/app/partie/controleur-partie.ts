@@ -103,6 +103,8 @@ export abstract class ControleurPartie {
   }
 
   protected afficherCoup(avant: EtatPartie, coup: Coup, suivant: EtatPartie): Promise<void> {
+    // Renoncer à ses valeurs : aucun pion ne bouge, le son des dés perdus suffit.
+    if (coup.type === 'PASSER') return this.afficherEtat(suivant);
     this.animationEnCours.set(true);
     return this.enFile(async () => {
       this.animationEnCours.set(true);

@@ -39,6 +39,23 @@
   text-overflow: ellipsis;
 }
 
+.bouton-passer {
+  flex: none;
+  height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 22px;
+  background: var(--ludo-or);
+  color: #10173a;
+  font-family: var(--ludo-police);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:active { transform: scale(0.94); }
+}
+
 .chrono {
   display: flex;
   align-items: center;

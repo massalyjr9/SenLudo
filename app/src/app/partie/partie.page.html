@@ -6,6 +6,9 @@
           <ion-icon name="arrow-back" />
         </button>
         <p class="consigne" aria-live="polite">{{ consigne() }}</p>
+        @if (coupPasser(); as passer) {
+          <button type="button" class="bouton-passer" (click)="jouer(passer)">Passer</button>
+        }
         @if (estEnLigne()) {
           <button type="button" class="bouton-rond" aria-label="Phrases rapides" (click)="choisirPhrase()">
             <ion-icon name="chatbubble-ellipses-outline" />
@@ -68,7 +71,7 @@
         <app-plateau
           [etat]="etat"
           [surcharges]="partie().surcharges()"
-          [coups]="coups()"
+          [coups]="coupsPlateau()"
           [rotation]="rotation()"
           (coupChoisi)="jouer($event)"
         />

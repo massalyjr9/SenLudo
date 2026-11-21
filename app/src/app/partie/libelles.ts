@@ -35,6 +35,8 @@ export function libelleCoup(coup: Coup, couleurPion: Couleur, autres: Coup[] = [
       return `Reculer (${valeur})${capture}`;
     case 'ECRASER':
       return `Écraser le blocage (${valeur})`;
+    case 'PASSER':
+      return `Passer (${valeur})`;
     case 'AVANCER': {
       const destination = coup.destination;
       if (destination.type === 'ARRIVE') return `Arriver au centre (${valeur})`;

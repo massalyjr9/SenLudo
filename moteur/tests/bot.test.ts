@@ -85,4 +85,11 @@ describe('Bot', () => {
       expect(choisirCoupBot(etat, () => 0.99, niveau)?.destination).toEqual(piste(13));
     }
   });
+
+  it('renonce plutôt que d’entrer se coincer dans une maison adverse vide', () => {
+    const etat = position({ pions: { 'ROUGE-0': piste(7), 'VERT-0': piste(12), 'VERT-1': piste(12) }, des: [5] });
+    for (const niveau of ['NORMAL', 'DIFFICILE'] as const) {
+      expect(choisirCoupBot(etat, () => 0.99, niveau)?.type).toBe('PASSER');
+    }
+  });
 });

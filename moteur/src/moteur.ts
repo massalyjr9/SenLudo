@@ -323,7 +323,25 @@ function coupsDuPion(etat: EtatPartie, pion: Pion): Coup[] {
 export function coupsPossibles(etat: EtatPartie): Coup[] {
   if (etat.phase !== 'JOUER') return [];
   const couleur = joueurActif(etat);
-  return etat.pions.filter((p) => p.couleur === couleur).flatMap((p) => coupsDuPion(etat, p));
+  const coups = etat.pions.filter((p) => p.couleur === couleur).flatMap((p) => coupsDuPion(etat, p));
+  // Entrer sans capturer chez un adversaire n'est jamais obligatoire : si c'est tout ce qui reste
+  // (par exemple un blocage juste après l'entrée de sa maison), le joueur peut renoncer à ses valeurs.
+  if (coups.length > 0 && coups.every((c) => estAttenteMaisonAdverse(etat, c))) {
+    coups.push({ type: 'PASSER', pionId: '', des: [...etat.des], destination: { type: 'BASE' }, captures: [] });
+  }
+  return coups;
+}
+
+/** Vrai pour un pion de la piste qui entre dans la maison d'un adversaire sans y capturer. */
+export function estAttenteMaisonAdverse(etat: EtatPartie, coup: Coup): boolean {
+  const pion = etat.pions.find((p) => p.id === coup.pionId);
+  return (
+    pion !== undefined &&
+    pion.position.type === 'PISTE' &&
+    coup.destination.type === 'MAISON' &&
+    coup.destination.couleur !== pion.couleur &&
+    coup.captures.length === 0
+  );
 }
 
 export function cleCoup(coup: Coup): string {
@@ -340,7 +358,8 @@ export function cleCoup(coup: Coup): string {
  */
 export function coupAutomatique(etat: EtatPartie, aleatoire: () => number = Math.random): Coup | null {
   const coups = coupsPossibles(etat);
-  if (coups.length === 0) return null;
+  // Passer ou entrer chez l'adversaire : c'est au joueur de décider.
+  if (coups.length === 0 || coups.some((c) => c.type === 'PASSER')) return null;
   const depart = (coup: Coup) => etat.pions.find((p) => p.id === coup.pionId)!.position;
   const equivalence = (coup: Coup) =>
     `${coup.type}|${cleePosition(depart(coup))}|${coup.des.join(',')}|${cleePosition(coup.destination)}`;
@@ -417,6 +436,11 @@ export function jouer(etat: EtatPartie, coup: Coup): EtatPartie {
   if (!autorise) throw new Error('Coup interdit');
 
   const couleur = joueurActif(etat);
+  if (autorise.type === 'PASSER') {
+    const apres: EtatPartie = { ...etat, des: [], relance: false, evenement: null };
+    if (etat.relance) return { ...apres, phase: 'LANCER', evenement: { type: 'RELANCE', couleur } };
+    return passerLaMain({ ...apres, evenement: { type: 'DES_PERDUS', couleur } });
+  }
   const idsCaptures = new Set(autorise.captures);
   const pions = etat.pions.map((p): Pion => {
     if (p.id === autorise.pionId) return { ...p, position: autorise.destination };

@@ -1,5 +1,5 @@
 import { TAILLE_PISTE, caseDepart, cleCase, progression } from './plateau.js';
-import { coupsPossibles, jouer, joueurActif } from './moteur.js';
+import { coupsPossibles, estAttenteMaisonAdverse, jouer, joueurActif } from './moteur.js';
 import type { Coup, Couleur, EtatPartie, Position } from './types.js';
 
 /** Poids des priorités du bot, du plus important au moins important. */
@@ -38,6 +38,8 @@ export function estMenace(etat: EtatPartie, position: Position, couleur: Couleur
 }
 
 export function noterCoup(etat: EtatPartie, coup: Coup): number {
+  // Renoncer à ses valeurs ne gagne ni ne perd rien : mieux qu'aller se coincer chez l'adversaire.
+  if (coup.type === 'PASSER') return 0;
   const couleur = joueurActif(etat);
   const pion = etat.pions.find((p) => p.id === coup.pionId)!;
   const apres = jouer(etat, coup);
@@ -56,14 +58,7 @@ export function noterCoup(etat: EtatPartie, coup: Coup): number {
   ) {
     note += POIDS_BOT.entreeMaison;
   }
-  if (
-    coup.destination.type === 'MAISON' &&
-    coup.destination.couleur !== couleur &&
-    pion.position.type === 'PISTE' &&
-    coup.captures.length === 0
-  ) {
-    note += POIDS_BOT.attenteMaisonAdverse;
-  }
+  if (estAttenteMaisonAdverse(etat, coup)) note += POIDS_BOT.attenteMaisonAdverse;
 
   const menaceAvant = estMenace(etat, pion.position, couleur);
   const menaceApres = estMenace(apres, pionApres.position, couleur);

@@ -12,7 +12,7 @@
 3. Six 6 d'affilée : les six 6 sont perdus et la main passe au joueur suivant.
    Si le joueur n'a aucun pion en jeu (aucun sur la piste ni dans une maison : tous en base, prisonniers ou arrivés), il ne relance pas : un premier lancer sans 6 passe la main. Mais chaque tour raté ainsi augmente sa chance de faire 6 au premier lancer de son tour suivant : 1 chance sur 6 au départ, puis 44 %, 72 %, et un 6 garanti après 3 tours ratés d'affilée. Un 6 remet le compteur à zéro. Les autres valeurs du dé restent aussi probables entre elles.
 4. Le joueur répartit ensuite les valeurs entre ses pions, dans l'ordre qu'il veut. Un même pion peut prendre plusieurs valeurs.
-5. On est obligé de jouer si un coup est possible. Les valeurs qui ne peuvent plus servir sont perdues.
+5. On est obligé de jouer si un coup est possible. Les valeurs qui ne peuvent plus servir sont perdues. Seule exception : entrer sans capturer dans la maison d'un adversaire n'est jamais obligatoire. Si c'est le seul coup possible (par exemple un blocage juste après l'entrée de cette maison), le joueur peut passer : il renonce à ses valeurs restantes.
 
 ## Sortir et avancer
 

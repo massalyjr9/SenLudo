@@ -46,6 +46,12 @@ export class PartiePage {
     return coupsPossibles(etat);
   });
 
+  /** Coups posés sur le plateau : renoncer à ses valeurs passe par le bouton « Passer ». */
+  readonly coupsPlateau = computed(() => this.coups().filter((c) => c.type !== 'PASSER'));
+
+  /** Proposé quand le seul coup possible est d'entrer sans capturer dans une maison adverse. */
+  readonly coupPasser = computed(() => this.coups().find((c) => c.type === 'PASSER') ?? null);
+
   readonly peutLancer = computed(() => {
     const partie = this.partie();
     return partie.peutAgir() && partie.etat()?.phase === 'LANCER';
@@ -82,6 +88,7 @@ export class PartiePage {
     if (etat.phase === 'LANCER') return etat.des.length > 0 ? `${qui}un 6 ! Relance` : `${qui}lance le dé`;
     // Pion choisi : ses cases d'arrivée sont allumées sur le plateau.
     if (this.plateau()?.pionSelectionne()) return `${qui}touche la case où aller`;
+    if (this.coupPasser()) return `${qui}touche le pion ou passe`;
     return `${qui}touche un pion`;
   });
 
