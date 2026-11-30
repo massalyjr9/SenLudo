@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { IonContent, IonIcon, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowBack, dice, enter, flag, lockClosed, shieldHalf, statsChart } from 'ionicons/icons';
+import { environment } from '../../environments/environment';
 
 interface Section {
   icone: string;
@@ -31,6 +32,10 @@ interface Section {
             </ul>
           </section>
         }
+
+        <a class="confidentialite" [href]="lienConfidentialite" target="_blank" rel="noopener">
+          Politique de confidentialité
+        </a>
       </main>
     </ion-content>
   `,
@@ -57,12 +62,22 @@ interface Section {
     }
     ul { margin: 0; padding-left: 20px; }
     li { margin: 4px 0; font-size: 16px; line-height: 1.35; }
+    .confidentialite {
+      align-self: center;
+      padding: 8px;
+      color: inherit;
+      font-size: 15px;
+      opacity: 0.8;
+    }
   `,
   imports: [IonContent, IonIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReglesPage {
   private readonly navigation = inject(NavController);
+
+  /** Page publique exigée par Google Play et l'App Store, servie par la version web. */
+  readonly lienConfidentialite = `${environment.siteUrl}/confidentialite.html`;
 
   readonly sections: Section[] = [
     {
