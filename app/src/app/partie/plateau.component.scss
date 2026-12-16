@@ -44,6 +44,9 @@
 }
 
 .destination { cursor: pointer; }
+.croix-passer { cursor: pointer; }
+.croix-fond { fill: var(--ludo-rouge); stroke: #fff; stroke-width: 0.06; }
+.croix-trait { stroke: #fff; stroke-width: 0.09; stroke-linecap: round; fill: none; pointer-events: none; }
 .destination-halo {
   fill: var(--ludo-surbrillance);
   fill-opacity: 0.3;

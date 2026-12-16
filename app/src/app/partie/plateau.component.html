@@ -90,6 +90,17 @@
         </g>
       </g>
     }
+
+    @if (croixPasser(); as c) {
+      <g class="croix-passer" role="button" aria-label="Passer" (click)="toucherCroix()">
+        <circle class="croix-fond" [attr.cx]="c.x" [attr.cy]="c.y" r="0.42" />
+        <path
+          class="croix-trait"
+          d="M -0.17 -0.17 L 0.17 0.17 M 0.17 -0.17 L -0.17 0.17"
+          [attr.transform]="'translate(' + c.x + ' ' + c.y + ')'"
+        />
+      </g>
+    }
   </g>
 </svg>
 

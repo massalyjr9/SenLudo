@@ -34,6 +34,8 @@ export class PlateauComponent {
   readonly surcharges = input<Record<string, Position>>({});
   /** Coups que le joueur peut choisir ; vide quand ce n'est pas à lui. */
   readonly coups = input<Coup[]>([]);
+  /** Renoncer à ses valeurs : une croix rouge sur le pion choisi, quand entrer chez l'adversaire est le seul coup. */
+  readonly coupPasser = input<Coup | null>(null);
   readonly rotation = input(0);
   readonly coupChoisi = output<Coup>();
 
@@ -89,6 +91,13 @@ export class PlateauComponent {
     return destinationsDuPion(this.coupsParPion().get(id) ?? [], couleur);
   });
 
+  /** Position de la croix « passer » : sur le pion choisi. */
+  readonly croixPasser = computed(() => {
+    const id = this.pionSelectionne();
+    if (!id || !this.coupPasser()) return null;
+    return this.places().find((p) => p.pion.id === id)?.point ?? null;
+  });
+
   readonly choix = computed((): Choix[] => {
     const id = this.pionSelectionne();
     const couleur = this.couleurSelection();
@@ -114,7 +123,8 @@ export class PlateauComponent {
   toucherPion(pionId: string) {
     const coups = this.coupsParPion().get(pionId);
     if (!coups || this.pionSelectionne() === pionId) return;
-    if (coups.length === 1) {
+    // Avec « passer » possible, le joueur doit voir la case d'arrivée et la croix avant de décider.
+    if (coups.length === 1 && !this.coupPasser()) {
       this.choisir(coups[0]);
       return;
     }
@@ -128,6 +138,11 @@ export class PlateauComponent {
     if (Date.now() - this.selectionLe < DELAI_PROTECTION) return;
     if (destination.coups.length === 1) this.choisir(destination.coups[0]);
     else this.listeOuverte.set(destination.coups);
+  }
+
+  toucherCroix() {
+    const passer = this.coupPasser();
+    if (passer && Date.now() - this.selectionLe >= DELAI_PROTECTION) this.choisir(passer);
   }
 
   private deselectionner() {
