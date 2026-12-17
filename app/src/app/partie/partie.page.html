@@ -52,7 +52,10 @@
             [parle]="voix.parlent().has(j.couleur)"
             [phrase]="phrases()[j.couleur] ?? null"
             [bulleEnDessous]="haut"
+            [ouvrable]="estAutreHumain(j)"
+            [coupe]="voix.coupes().has(j.couleur)"
             (lancer)="lancer()"
+            (ouvrir)="menuJoueur(j)"
           />
         } @else {
           <div></div>

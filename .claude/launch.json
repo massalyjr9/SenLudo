@@ -4,8 +4,32 @@
     {
       "name": "app-www",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "4300", "--directory", "app/www"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4300",
+        "--directory",
+        "app/www"
+      ],
       "port": 4300
+    },
+    {
+      "name": "serveur-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-lc",
+        "source ~/.nvm/nvm.sh && nvm use 24 >/dev/null && cd /Users/idrissamassaly/Downloads/SenLudo/serveur && npm run dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "app-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-lc",
+        "source ~/.nvm/nvm.sh && nvm use 24 >/dev/null && cd /Users/idrissamassaly/Downloads/SenLudo/app && NG_APP_POSTHOG_PROJECT_TOKEN=local NG_APP_POSTHOG_HOST=http://127.0.0.1:9 npm start"
+      ],
+      "port": 4200
     }
   ]
 }

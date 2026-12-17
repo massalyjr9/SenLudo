@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { ActionSheetController, AlertController, IonContent, IonIcon, IonSpinner, NavController, ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowBack, bookOutline, chatbubbleEllipsesOutline, exitOutline, home, mic, micOff, refresh, repeat, trophy } from 'ionicons/icons';
-import { Coup, PHRASES_RAPIDES, classementFinal, coupsPossibles, joueursEnCourse } from 'ludo-senegal-moteur';
+import { Couleur, Coup, PHRASES_RAPIDES, classementFinal, coupsPossibles, joueursEnCourse } from 'ludo-senegal-moteur';
 import { CarteJoueurComponent } from './carte-joueur.component';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
 import { Coin, coinEcran, rotationPour } from './geometrie';
@@ -12,6 +12,9 @@ import { PartieEnLigneService } from './partie-en-ligne.service';
 import { PartieLocaleService } from './partie-locale.service';
 import { PlateauComponent } from './plateau.component';
 import { VoixService } from './voix.service';
+
+/** Adresse qui reçoit les signalements de joueurs (la même que dans la politique de confidentialité). */
+const EMAIL_SIGNALEMENT = 'midyk.dev@gmail.com';
 
 @Component({
   selector: 'app-partie',
@@ -147,7 +150,11 @@ export class PartiePage {
   readonly revancheEnCours = signal(false);
 
   /** Phrases rapides affichées sur les cartes (en ligne seulement). */
-  readonly phrases = computed((): Record<string, string | undefined> => (this.estEnLigne() ? this.enLigne.phrases() : {}));
+  readonly phrases = computed((): Record<string, string | undefined> => {
+    if (!this.estEnLigne()) return {};
+    const coupes = this.voix.coupes();
+    return Object.fromEntries(Object.entries(this.enLigne.phrases()).filter(([couleur]) => !coupes.has(couleur as Couleur)));
+  });
 
   /** Morceaux de confettis de l'écran de victoire. */
   readonly confettis = Array.from({ length: 28 }, (_, i) => ({
@@ -197,6 +204,37 @@ export class PartiePage {
       ],
     });
     await feuille.present();
+  }
+
+  /** En ligne : un autre joueur humain, qu'on peut couper ou signaler. */
+  estAutreHumain(joueur: JoueurPartie): boolean {
+    return this.estEnLigne() && joueur.type !== 'BOT' && !this.partie().couleursLocales().includes(joueur.couleur);
+  }
+
+  /** Menu d'un autre joueur : couper sa voix et ses phrases chez soi, ou le signaler par e-mail. */
+  async menuJoueur(joueur: JoueurPartie) {
+    const coupe = this.voix.coupes().has(joueur.couleur);
+    const feuille = await this.feuilles.create({
+      header: joueur.nom,
+      buttons: [
+        { text: coupe ? 'Rétablir ce joueur' : 'Couper ce joueur', handler: () => this.voix.basculerCoupe(joueur.couleur) },
+        { text: 'Signaler ce joueur', role: 'destructive', handler: () => this.signaler(joueur) },
+        { text: 'Annuler', role: 'cancel' },
+      ],
+    });
+    await feuille.present();
+  }
+
+  /** Coupe le joueur puis ouvre un e-mail de signalement prérempli. */
+  private signaler(joueur: JoueurPartie) {
+    if (!this.voix.coupes().has(joueur.couleur)) this.voix.basculerCoupe(joueur.couleur);
+    const salon = this.enLigne.salon()?.code ?? '?';
+    const sujet = `Signalement d'un joueur SenLudo`;
+    const corps = `Joueur signalé : ${joueur.nom}\nSalon : ${salon}\nDate : ${new Date().toISOString()}\n\nCe qui s'est passé :\n`;
+    window.location.href = `mailto:${EMAIL_SIGNALEMENT}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`;
+    this.toasts
+      .create({ message: 'Joueur coupé. Merci, nous lirons ton signalement.', duration: 3000, position: 'top' })
+      .then((t) => t.present());
   }
 
   async demanderRevanche() {

@@ -1,8 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { CHANCES_MAX } from 'ludo-senegal-moteur';
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cloudOfflineOutline, hardwareChip, heart, heartOutline, mic, person } from 'ionicons/icons';
+import { cloudOfflineOutline, hardwareChip, heart, heartOutline, mic, person, volumeMute } from 'ionicons/icons';
 import { JoueurPartie } from './controleur-partie';
 import { DeComponent } from './de.component';
 
@@ -17,12 +18,29 @@ import { DeComponent } from './de.component';
       [class.deconnecte]="!joueur().connecte"
       [class.disqualifie]="joueur().disqualifie"
     >
-      <div class="avatar" [class.parle]="parle()">
+      <ng-template #contenuAvatar>
         <ion-icon [name]="icone()" />
-        @if (joueur().voix) {
+        @if (coupe()) {
+          <span class="badge-voix" aria-label="joueur coupé"><ion-icon name="volume-mute" /></span>
+        } @else if (joueur().voix) {
           <span class="badge-voix" aria-label="dans le chat vocal"><ion-icon name="mic" /></span>
         }
-      </div>
+      </ng-template>
+      @if (ouvrable()) {
+        <button
+          type="button"
+          class="avatar ouvrable"
+          [class.parle]="parle()"
+          [attr.aria-label]="'Couper ou signaler ' + joueur().nom"
+          (click)="ouvrir.emit()"
+        >
+          <ng-container *ngTemplateOutlet="contenuAvatar" />
+        </button>
+      } @else {
+        <div class="avatar" [class.parle]="parle()">
+          <ng-container *ngTemplateOutlet="contenuAvatar" />
+        </div>
+      }
       <div class="infos">
         <span class="nom">{{ joueur().nom }}</span>
         @if (joueur().disqualifie) {
@@ -152,6 +170,7 @@ import { DeComponent } from './de.component';
     }
 
     .avatar { position: relative; transition: box-shadow 150ms; }
+    .avatar.ouvrable { padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .avatar.parle { box-shadow: 0 0 0 3px var(--couleur), 0 0 14px 4px var(--couleur); }
 
     .badge-voix {
@@ -219,7 +238,7 @@ import { DeComponent } from './de.component';
       .carte, .lanceur.pret, .bulle { transition: none; animation: none; }
     }
   `,
-  imports: [IonIcon, DeComponent],
+  imports: [IonIcon, DeComponent, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CarteJoueurComponent {
@@ -237,7 +256,11 @@ export class CarteJoueurComponent {
   readonly phrase = input<string | null>(null);
   /** Cartes du haut de l'écran : la bulle s'ouvre vers le bas, sous la barre. */
   readonly bulleEnDessous = input(false);
+  /** En ligne, autre joueur humain : toucher son avatar ouvre le menu pour le couper ou le signaler. */
+  readonly ouvrable = input(false);
+  readonly coupe = input(false);
   readonly lancer = output<void>();
+  readonly ouvrir = output<void>();
 
   /** En ligne : chances restantes avant la disqualification, en cœurs pleins puis vides. */
   readonly chances = computed(() => {
@@ -254,6 +277,6 @@ export class CarteJoueurComponent {
   });
 
   constructor() {
-    addIcons({ cloudOfflineOutline, hardwareChip, heart, heartOutline, mic, person });
+    addIcons({ cloudOfflineOutline, hardwareChip, heart, heartOutline, mic, person, volumeMute });
   }
 }

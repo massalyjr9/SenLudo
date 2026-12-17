@@ -36,6 +36,8 @@ export class VoixService {
   readonly erreur = signal<string | null>(null);
   /** Joueurs qui parlent en ce moment, soi compris. */
   readonly parlent = signal<ReadonlySet<Couleur>>(new Set());
+  /** Joueurs coupés par soi : on n'entend plus leur voix (et la page masque leurs phrases). */
+  readonly coupes = signal<ReadonlySet<Couleur>>(new Set());
 
   private readonly enLigne = inject(PartieEnLigneService);
   private readonly statistiques = inject(StatistiquesService);
@@ -110,10 +112,21 @@ export class VoixService {
     this.micro?.getAudioTracks().forEach((piste) => (piste.enabled = !muet));
   }
 
+  /** Coupe ou rétablit la voix d'un autre joueur, chez soi seulement. */
+  basculerCoupe(couleur: Couleur) {
+    const coupes = new Set(this.coupes());
+    if (!coupes.delete(couleur)) coupes.add(couleur);
+    this.coupes.set(coupes);
+    const pair = this.pairs.get(couleur);
+    if (pair) pair.audio.muted = coupes.has(couleur);
+  }
+
   /** Ouvre ou ferme les liaisons pour suivre qui est dans le chat vocal. */
   private synchroniser(salon: InfoSalon | null, actif: boolean) {
     const moi = this.enLigne.maCouleur();
     if (!salon || !moi) {
+      // Hors salon, les couleurs seront données à d'autres joueurs.
+      if (this.coupes().size > 0) this.coupes.set(new Set());
       this.desactiver();
       return;
     }
@@ -191,6 +204,7 @@ export class VoixService {
     audio.autoplay = true;
     audio.setAttribute('playsinline', '');
     audio.hidden = true;
+    audio.muted = this.coupes().has(couleur);
     document.body.appendChild(audio);
     const pair: Pair = { connexion, audio, candidatsEnAttente: [], candidatsLocaux: offreur ? [] : null };
     this.pairs.set(couleur, pair);
@@ -261,7 +275,7 @@ export class VoixService {
       const parlent = new Set<Couleur>();
       if (moi && !this.muet() && this.analyseurMicro && volume(this.analyseurMicro, echantillons) > SEUIL_PAROLE) parlent.add(moi);
       for (const [couleur, pair] of this.pairs) {
-        if (pair.analyseur && volume(pair.analyseur, echantillons) > SEUIL_PAROLE) parlent.add(couleur);
+        if (pair.analyseur && !pair.audio.muted && volume(pair.analyseur, echantillons) > SEUIL_PAROLE) parlent.add(couleur);
       }
       const avant = this.parlent();
       if (parlent.size !== avant.size || [...parlent].some((c) => !avant.has(c))) this.parlent.set(parlent);

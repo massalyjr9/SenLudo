@@ -14,6 +14,17 @@ ion-content.fond-jeu {
     repeating-linear-gradient(-45deg, var(--ludo-motif) 0 2px, transparent 2px 28px),
     radial-gradient(120% 80% at 50% 0%, var(--ludo-fond-haut), var(--ludo-fond-bas));
   color: var(--ludo-texte);
+
+  // Bande derrière l'heure et la batterie : le contenu qui défile passe dessous au lieu d'être lisible à travers.
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: 10;
+    inset: 0 0 auto;
+    height: var(--ion-safe-area-top, 0px);
+    background: var(--ludo-fond-haut);
+    pointer-events: none;
+  }
 }
 
 .titre-jeu {
