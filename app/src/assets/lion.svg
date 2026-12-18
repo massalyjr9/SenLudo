@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Tête de lion, dessinée pour SenLudo. Blanc sur la couleur du pion. -->
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M50.0 14.0 A8.5 8.5 0 0 1 66.5 17.8 A8.5 8.5 0 0 1 79.7 28.3 A8.5 8.5 0 0 1 87.0 43.5 A8.5 8.5 0 0 1 87.0 60.5 A8.5 8.5 0 0 1 79.7 75.7 A8.5 8.5 0 0 1 66.5 86.2 A8.5 8.5 0 0 1 50.0 90.0 A8.5 8.5 0 0 1 33.5 86.2 A8.5 8.5 0 0 1 20.3 75.7 A8.5 8.5 0 0 1 13.0 60.5 A8.5 8.5 0 0 1 13.0 43.5 A8.5 8.5 0 0 1 20.3 28.3 A8.5 8.5 0 0 1 33.5 17.8 A8.5 8.5 0 0 1 50.0 14.0Z" fill="none" stroke-width="7"/>
+    <circle cx="34" cy="33" r="7" fill="#fff"/>
+    <circle cx="66" cy="33" r="7" fill="#fff"/>
+    <path d="M50 30 C66 30 72 42 71 54 C70 68 61 77 50 77 C39 77 30 68 29 54 C28 42 34 30 50 30Z" fill="#000" fill-opacity="0.15" stroke-width="6.5"/>
+    <path d="M50 63 L50 67 M43 69 Q50 74 50 67 Q50 74 57 69" stroke-width="5"/>
+  </g>
+  <circle cx="42.5" cy="52" r="4.5" fill="#fff"/>
+  <circle cx="57.5" cy="52" r="4.5" fill="#fff"/>
+  <path d="M43 58 L57 58 L50 65Z" fill="#fff"/>
+</svg>

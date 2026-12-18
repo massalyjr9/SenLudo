@@ -1,5 +1,8 @@
 <ion-content class="fond-jeu">
   <main class="accueil">
+    <button type="button" class="bouton-rond reglages" aria-label="Paramètres" (click)="parametresOuverts.set(true)">
+      <ion-icon name="settings-outline" />
+    </button>
     <header class="entete">
       <app-logo />
       <h1 class="titre-jeu">Sen<span>Ludo</span></h1>
@@ -85,54 +88,18 @@
     </section>
 
     <div class="autres">
-      <button type="button" class="bouton-jeu bleu large" (click)="ouvrir('/en-ligne')">
-        <ion-icon name="globe-outline" /> Jouer en ligne
+      <button type="button" class="bouton-jeu bleu" (click)="ouvrir('/en-ligne')">
+        <ion-icon name="globe-outline" /> En ligne
       </button>
-      <button type="button" class="bouton-jeu discret large" (click)="ouvrir('/regles')">
-        <ion-icon name="book-outline" /> Règles du jeu
+      <button type="button" class="bouton-jeu discret" (click)="ouvrir('/regles')">
+        <ion-icon name="book-outline" /> Règles
       </button>
     </div>
-
-    <section class="apparence">
-      <p class="etiquette">Apparence</p>
-      <div class="pastilles-choix" role="radiogroup" aria-label="Apparence">
-        @for (t of themes; track t.valeur) {
-          <button
-            type="button"
-            role="radio"
-            [class.choisi]="theme.preference() === t.valeur"
-            [attr.aria-checked]="theme.preference() === t.valeur"
-            (click)="theme.choisir(t.valeur)"
-          >
-            <ion-icon [name]="t.icone" /> {{ t.libelle }}
-          </button>
-        }
-      </div>
-
-      <p class="etiquette">Sons</p>
-      <div class="pastilles-choix" role="radiogroup" aria-label="Sons">
-        <button type="button" role="radio" [class.choisi]="sons.actifs()" [attr.aria-checked]="sons.actifs()" (click)="sons.activer(true)">
-          <ion-icon name="volume-high-outline" /> Activés
-        </button>
-        <button type="button" role="radio" [class.choisi]="!sons.actifs()" [attr.aria-checked]="!sons.actifs()" (click)="sons.activer(false)">
-          <ion-icon name="volume-mute-outline" /> Coupés
-        </button>
-      </div>
-
-      <p class="etiquette">Vitesse du jeu</p>
-      <div class="pastilles-choix" role="radiogroup" aria-label="Vitesse du jeu">
-        @for (v of vitesses; track v.valeur) {
-          <button
-            type="button"
-            role="radio"
-            [class.choisi]="reglages.vitesse() === v.valeur"
-            [attr.aria-checked]="reglages.vitesse() === v.valeur"
-            (click)="reglages.choisirVitesse(v.valeur)"
-          >
-            {{ v.libelle }}
-          </button>
-        }
-      </div>
-    </section>
   </main>
+
+  <ion-modal [isOpen]="parametresOuverts()" class="fenetre-bas" (didDismiss)="parametresOuverts.set(false)">
+    <ng-template>
+      <app-parametres (fermer)="parametresOuverts.set(false)" />
+    </ng-template>
+  </ion-modal>
 </ion-content>

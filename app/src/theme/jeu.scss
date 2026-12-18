@@ -138,3 +138,17 @@ ion-content.fond-jeu {
 @media (prefers-reduced-motion: reduce) {
   .bouton-jeu { transition: none; }
 }
+
+// Fenêtres qui montent du bas (Paramètres, salons en ligne) : hauteur selon le contenu.
+ion-modal.fenetre-bas {
+  --width: 100%;
+  --max-width: 520px;
+  --height: auto;
+  --border-radius: 26px 26px 0 0;
+  --background: var(--ludo-voile);
+  align-items: flex-end;
+  color: var(--ludo-texte);
+  font-family: var(--ludo-police);
+
+  .ion-page { position: relative; display: block; contain: content; }
+}

@@ -1,29 +1,28 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 
-/** Apparence choisie : celle du téléphone, ou forcée en clair ou en sombre. */
-export type PreferenceTheme = 'SYSTEME' | 'CLAIR' | 'SOMBRE';
+/** Apparence choisie : automatique selon l'heure, ou forcée en clair ou en sombre. */
+export type PreferenceTheme = 'AUTO' | 'CLAIR' | 'SOMBRE';
 
 const CLE_THEME = 'ludo-senegal.theme';
-const PREFERENCES: readonly PreferenceTheme[] = ['SYSTEME', 'CLAIR', 'SOMBRE'];
+const PREFERENCES: readonly PreferenceTheme[] = ['AUTO', 'CLAIR', 'SOMBRE'];
+
+/** Auto : sombre de 19 h à 7 h, clair le reste de la journée. */
+export const estNuit = (heure: number) => heure >= 19 || heure < 7;
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   readonly preference = signal<PreferenceTheme>(lirePreference());
-  private readonly systemeSombre = signal(true);
+  private readonly heure = signal(new Date().getHours());
   readonly sombre = computed(() => {
     const preference = this.preference();
-    return preference === 'SYSTEME' ? this.systemeSombre() : preference === 'SOMBRE';
+    return preference === 'AUTO' ? estNuit(this.heure()) : preference === 'SOMBRE';
   });
 
   constructor() {
-    const requete = window.matchMedia?.('(prefers-color-scheme: dark)');
-    if (requete) {
-      this.systemeSombre.set(requete.matches);
-      const suivre = (e: MediaQueryListEvent) => this.systemeSombre.set(e.matches);
-      requete.addEventListener('change', suivre);
-      inject(DestroyRef).onDestroy(() => requete.removeEventListener('change', suivre));
-    }
+    // L'heure est relue chaque minute pour basculer pendant qu'on joue.
+    const minuteur = setInterval(() => this.heure.set(new Date().getHours()), 60_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(minuteur));
 
     effect(() => {
       const sombre = this.sombre();
@@ -50,8 +49,8 @@ export class ThemeService {
 function lirePreference(): PreferenceTheme {
   try {
     const valeur = localStorage.getItem(CLE_THEME) as PreferenceTheme | null;
-    return valeur && PREFERENCES.includes(valeur) ? valeur : 'SYSTEME';
+    return valeur && PREFERENCES.includes(valeur) ? valeur : 'AUTO';
   } catch {
-    return 'SYSTEME';
+    return 'AUTO';
   }
 }
