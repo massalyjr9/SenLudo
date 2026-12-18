@@ -21,8 +21,8 @@
             <ion-icon [name]="voix.actif() && !voix.muet() ? 'mic' : 'mic-off'" />
           </button>
         }
-        <button type="button" class="bouton-rond" aria-label="Règles du jeu" (click)="ouvrirRegles()">
-          <ion-icon name="book-outline" />
+        <button type="button" class="bouton-rond" aria-label="Paramètres" (click)="parametresOuverts.set(true)">
+          <ion-icon name="settings-outline" />
         </button>
         <button type="button" class="bouton-rond" aria-label="Quitter la partie" (click)="quitter()">
           <ion-icon name="exit-outline" />
@@ -146,4 +146,10 @@
       </div>
     }
   }
+
+  <ion-modal [isOpen]="parametresOuverts()" class="fenetre-bas" (didDismiss)="parametresOuverts.set(false)">
+    <ng-template>
+      <app-parametres [avecRegles]="true" (fermer)="parametresOuverts.set(false)" (regles)="parametresOuverts.set(false); ouvrirRegles()" />
+    </ng-template>
+  </ion-modal>
 </ion-content>

@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { IonIcon, IonRange } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { close, contrastOutline, moonOutline, musicalNotes, sunnyOutline, volumeHighOutline, volumeMuteOutline } from 'ionicons/icons';
+import { bookOutline, close, contrastOutline, moonOutline, musicalNotes, sunnyOutline, volumeHighOutline, volumeMuteOutline } from 'ionicons/icons';
 import { ReglagesService, Vitesse } from './reglages.service';
 import { SonsService } from './sons.service';
 import { PreferenceTheme, ThemeService } from './theme.service';
@@ -66,6 +66,10 @@ import { PreferenceTheme, ThemeService } from './theme.service';
           </button>
         }
       </div>
+
+      @if (avecRegles()) {
+        <button type="button" class="bouton-jeu discret large regles" (click)="regles.emit()"><ion-icon name="book-outline" /> Règles du jeu</button>
+      }
     </div>
   `,
   styles: `
@@ -101,6 +105,7 @@ import { PreferenceTheme, ThemeService } from './theme.service';
       font-size: 22px;
       cursor: pointer;
     }
+    .regles { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; }
     ion-range { --bar-height: 6px; --bar-border-radius: 3px; --bar-background-active: var(--ludo-or); --knob-size: 26px; padding: 0 4px; }
   `,
 })
@@ -109,6 +114,9 @@ export class ParametresComponent {
   readonly sons = inject(SonsService);
   readonly reglages = inject(ReglagesService);
   readonly fermer = output();
+  /** En partie : le bouton Règles quitte la barre du haut et vient ici. */
+  readonly avecRegles = input(false);
+  readonly regles = output();
 
   readonly themes: { valeur: PreferenceTheme; libelle: string; icone: string }[] = [
     { valeur: 'AUTO', libelle: 'Auto', icone: 'contrast-outline' },
@@ -122,6 +130,6 @@ export class ParametresComponent {
   ];
 
   constructor() {
-    addIcons({ close, contrastOutline, moonOutline, musicalNotes, sunnyOutline, volumeHighOutline, volumeMuteOutline });
+    addIcons({ bookOutline, close, contrastOutline, moonOutline, musicalNotes, sunnyOutline, volumeHighOutline, volumeMuteOutline });
   }
 }

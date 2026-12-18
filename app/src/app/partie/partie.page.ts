@@ -1,8 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
-import { ActionSheetController, AlertController, IonContent, IonIcon, IonSpinner, NavController, ToastController } from '@ionic/angular';
+import { ActionSheetController, AlertController, IonContent, IonIcon, IonModal, IonSpinner, NavController, ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowBack, bookOutline, chatbubbleEllipsesOutline, exitOutline, home, mic, micOff, refresh, repeat, trophy } from 'ionicons/icons';
+import { arrowBack, chatbubbleEllipsesOutline, exitOutline, home, mic, micOff, refresh, repeat, settingsOutline, trophy } from 'ionicons/icons';
+import { ParametresComponent } from '../partage/parametres.component';
 import { Couleur, Coup, PHRASES_RAPIDES, classementFinal, coupsPossibles, joueursEnCourse } from 'ludo-senegal-moteur';
 import { CarteJoueurComponent } from './carte-joueur.component';
 import { ControleurPartie, JoueurPartie } from './controleur-partie';
@@ -20,7 +21,7 @@ const EMAIL_SIGNALEMENT = 'midyk.dev@gmail.com';
   selector: 'app-partie',
   templateUrl: 'partie.page.html',
   styleUrls: ['partie.page.scss'],
-  imports: [NgTemplateOutlet, IonContent, IonIcon, IonSpinner, PlateauComponent, CarteJoueurComponent],
+  imports: [NgTemplateOutlet, IonContent, IonIcon, IonModal, IonSpinner, PlateauComponent, CarteJoueurComponent, ParametresComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PartiePage {
@@ -148,6 +149,7 @@ export class PartiePage {
     };
   });
   readonly revancheEnCours = signal(false);
+  readonly parametresOuverts = signal(false);
 
   /** Phrases rapides affichées sur les cartes (en ligne seulement). */
   readonly phrases = computed((): Record<string, string | undefined> => {
@@ -165,7 +167,7 @@ export class PartiePage {
   }));
 
   constructor() {
-    addIcons({ arrowBack, bookOutline, chatbubbleEllipsesOutline, exitOutline, home, mic, micOff, refresh, repeat, trophy });
+    addIcons({ arrowBack, chatbubbleEllipsesOutline, exitOutline, home, mic, micOff, refresh, repeat, settingsOutline, trophy });
     const minuterie = setInterval(() => this.horloge.set(Date.now()), 250);
     inject(DestroyRef).onDestroy(() => clearInterval(minuterie));
     // Disqualifié par le serveur pour inactivité : l'écran en ligne affiche la raison.
