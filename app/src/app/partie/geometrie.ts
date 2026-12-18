@@ -110,8 +110,8 @@ const DECALAGES: Record<number, Point[]> = {
   4: [{ x: -0.2, y: -0.2 }, { x: 0.2, y: -0.2 }, { x: -0.2, y: 0.2 }, { x: 0.2, y: 0.2 }],
 };
 
-const RAYON_SEUL = 0.36;
-const RAYON_GROUPE = 0.27;
+const RAYON_SEUL = 0.42;
+const RAYON_GROUPE = 0.29;
 
 /**
  * Calcule où dessiner chaque pion. `surcharges` permet de déplacer un pion

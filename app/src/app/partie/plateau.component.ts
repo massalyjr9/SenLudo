@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { COULEURS, Coup, Couleur, EtatPartie, Position, cleePosition } from 'ludo-senegal-moteur';
 import {
   CASES_PISTE,
@@ -11,6 +11,8 @@ import {
   emplacementsBase,
   placerPions,
 } from './geometrie';
+import { ReglagesService } from '../partage/reglages.service';
+import { DUREE_PAS } from './controleur-partie';
 import { libelleCoup } from './libelles';
 
 interface Choix {
@@ -22,6 +24,9 @@ interface Choix {
 const DELAI_PROTECTION = 300;
 
 const CASES_DEPART: Record<number, Couleur> = { 0: 'ROUGE', 13: 'VERT', 26: 'JAUNE', 39: 'BLEU' };
+
+/** Durée du vol d'un pion capturé vers sa prison ou sa base (voir .projete). */
+const DUREE_PROJECTION = 700;
 
 @Component({
   selector: 'app-plateau',
@@ -51,6 +56,13 @@ export class PlateauComponent {
     couleur,
     points: TRIANGLES[couleur].map((p) => `${p.x},${p.y}`).join(' '),
   }));
+
+  /** Un pion avance d'un saut par case, au rythme des pas du contrôleur. */
+  private readonly reglages = inject(ReglagesService);
+  readonly dureePas = computed(() => DUREE_PAS * this.reglages.facteur());
+  /** Pions qui viennent d'être capturés : ils s'envolent en tournoyant. */
+  readonly projetes = signal<ReadonlySet<string>>(new Set());
+  private typesAvant = new Map<string, Position['type']>();
 
   readonly pionSelectionne = signal<string | null>(null);
   /** Secours : liste ouverte quand plusieurs coups mènent à la même case. */
@@ -108,6 +120,16 @@ export class PlateauComponent {
   });
 
   constructor() {
+    effect(() => {
+      const pions = this.etat().pions;
+      const captures = pions
+        .filter((p) => ['PISTE', 'MAISON'].includes(this.typesAvant.get(p.id) ?? '') && ['BASE', 'PRISONNIER'].includes(p.position.type))
+        .map((p) => p.id);
+      this.typesAvant = new Map(pions.map((p) => [p.id, p.position.type]));
+      if (captures.length === 0) return;
+      this.projetes.set(new Set(captures));
+      setTimeout(() => this.projetes.set(new Set()), DUREE_PROJECTION);
+    });
     // Nouvelle liste de coups (nouveau lancer, autre joueur) : on oublie la sélection.
     effect(() => {
       this.coups();

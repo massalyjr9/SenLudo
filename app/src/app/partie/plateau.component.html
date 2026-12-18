@@ -1,9 +1,9 @@
-<svg class="plateau" viewBox="-0.35 -0.35 15.7 15.7" role="img" aria-label="Plateau de jeu">
+<svg class="plateau" viewBox="-0.35 -0.35 15.7 15.7" role="img" aria-label="Plateau de jeu" [style.--duree-pas.ms]="dureePas()">
   <defs>
     @for (couleur of couleurs; track couleur) {
       <radialGradient [attr.id]="'pion-' + couleur" cx="0.35" cy="0.3" r="0.75">
         <stop offset="0" [attr.style]="'stop-color: var(--ludo-' + couleur.toLowerCase() + '-clair)'" />
-        <stop offset="0.55" [attr.style]="'stop-color: var(--ludo-' + couleur.toLowerCase() + ')'" />
+        <stop offset="0.3" [attr.style]="'stop-color: var(--ludo-' + couleur.toLowerCase() + ')'" />
         <stop offset="1" [attr.style]="'stop-color: var(--ludo-' + couleur.toLowerCase() + '-fonce)'" />
       </radialGradient>
     }
@@ -65,6 +65,8 @@
         [class.jouable]="estJouable(p.pion.id)"
         [class.selectionne]="pionSelectionne() === p.pion.id"
         [class.prisonnier]="p.pion.position.type === 'PRISONNIER'"
+        [class.en-marche]="!!surcharges()[p.pion.id]"
+        [class.projete]="projetes().has(p.pion.id)"
         [style.transform]="transformation(p.point)"
         (click)="toucherPion(p.pion.id)"
       >
@@ -73,7 +75,7 @@
           <ellipse class="pion-ombre" [attr.rx]="p.rayon * 0.9" [attr.ry]="p.rayon * 0.4" [attr.cy]="p.rayon * 0.75" />
           <circle class="pion-anneau" [attr.r]="p.rayon + 0.11" />
           <circle class="pion-corps" [attr.r]="p.rayon" [attr.fill]="'url(#pion-' + p.pion.couleur + ')'" />
-          <circle class="pion-coeur" [attr.r]="p.rayon * 0.42" />
+          <image class="pion-lion" href="assets/lion.svg" [attr.x]="-p.rayon * 0.78" [attr.y]="-p.rayon * 0.78" [attr.width]="p.rayon * 1.56" [attr.height]="p.rayon * 1.56" />
         </g>
       </g>
     }

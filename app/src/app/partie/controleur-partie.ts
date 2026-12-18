@@ -22,7 +22,7 @@ export interface JoueurPartie {
 }
 
 const DUREE_LANCER = 650;
-const DUREE_PAS = 140;
+export const DUREE_PAS = 160;
 /** Pause avant un coup joué à la place du joueur, pour qu'il voie ce qui se passe. */
 const DELAI_AUTOMATIQUE = 400;
 
