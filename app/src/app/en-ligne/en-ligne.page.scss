@@ -172,3 +172,22 @@
   --fond: #25d366;
   --relief: #128c4a;
 }
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+
+  .bouton-jeu { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 62px; font-size: 20px; }
+}
+
+.fenetre {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 18px calc(var(--ion-safe-area-bottom, 0px) + 24px);
+
+  header { display: flex; align-items: center; justify-content: space-between; }
+  h2 { margin: 0; font-size: 26px; }
+}

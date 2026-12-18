@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { IonContent, IonIcon, IonInput, IonSpinner, IonToggle, NavController } from '@ionic/angular';
+import { NgTemplateOutlet } from '@angular/common';
+import { IonContent, IonIcon, IonInput, IonModal, IonSpinner, IonToggle, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { COULEURS, LONGUEUR_NOM_MAX } from 'ludo-senegal-moteur';
-import { add, arrowBack, copyOutline, enterOutline, logoWhatsapp, people, play, refresh, shareSocialOutline, star } from 'ionicons/icons';
+import { add, arrowBack, close, copyOutline, enterOutline, flash, logoWhatsapp, people, play, refresh, shareSocialOutline, star } from 'ionicons/icons';
 import { environment } from '../../environments/environment';
 import { NOMS_COULEURS } from '../partie/libelles';
 import { StatistiquesService } from '../partage/statistiques.service';
@@ -10,11 +11,13 @@ import { PartieEnLigneService } from '../partie/partie-en-ligne.service';
 
 const CLE_NOM = 'ludo-senegal.nom';
 
+type Fenetre = 'RAPIDE' | 'CREER' | 'REJOINDRE';
+
 @Component({
   selector: 'app-en-ligne',
   templateUrl: 'en-ligne.page.html',
   styleUrls: ['en-ligne.page.scss'],
-  imports: [IonContent, IonIcon, IonInput, IonToggle, IonSpinner],
+  imports: [IonContent, IonIcon, IonInput, IonModal, IonToggle, IonSpinner, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EnLignePage {
@@ -36,6 +39,9 @@ export class EnLignePage {
   readonly libelleAttente = signal('');
   readonly session = signal(this.partie.sessionEnregistree());
   readonly codeCopie = signal(false);
+  /** Fenêtre ouverte par l'un des trois boutons ; elle se ferme quand le salon ou la recherche commence. */
+  readonly fenetre = signal<Fenetre | null>(null);
+  readonly titres: Record<Fenetre, string> = { RAPIDE: 'Partie en ligne', CREER: 'Créer un salon', REJOINDRE: 'Rejoindre un salon' };
 
   readonly salon = this.partie.salon;
   readonly recherche = this.partie.recherche;
@@ -71,8 +77,11 @@ export class EnLignePage {
   });
 
   constructor() {
-    addIcons({ add, arrowBack, copyOutline, enterOutline, logoWhatsapp, people, play, refresh, shareSocialOutline, star });
+    addIcons({ add, arrowBack, close, copyOutline, enterOutline, flash, logoWhatsapp, people, play, refresh, shareSocialOutline, star });
     this.partie.preparer();
+    effect(() => {
+      if (this.salon() || this.recherche()) this.fenetre.set(null);
+    });
     // La partie a démarré : on passe sur le plateau.
     effect(() => {
       if (this.salon()?.demarre && this.partie.etat()) {
@@ -97,7 +106,12 @@ export class EnLignePage {
     this.code.set(code);
     this.statistiques.envoyer('invitation_ouverte');
     if (this.nomValide()) this.rejoindre();
-    else this.erreur.set('Entre ton nom puis touche « Rejoindre » pour entrer dans le salon.');
+    else this.fenetre.set('REJOINDRE');
+  }
+
+  ouvrirFenetre(fenetre: Fenetre) {
+    this.erreur.set(null);
+    this.fenetre.set(fenetre);
   }
 
   invitationEnvoyee(canal: 'whatsapp' | 'partage') {
